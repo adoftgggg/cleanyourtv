@@ -120,16 +120,11 @@ public final class UpdateActivity extends Activity {
                 }
                 if (foundApk == null || foundChecksum == null)
                     throw new Exception("Release incomplète : APK ou fichier SHA-256 absent.");
-                String releaseBody = release.optString("body", "");
-                // "versionCode: 21", "versionCode=21" or "versionCode 21": the separator is optional, since a
-                // release once shipped with a space only and every box refused it.
-                Matcher versionMatcher = Pattern.compile("(?i)\\bversionCode\\s*[:=]?\\s*(\\d+)\\b")
-                        .matcher(releaseBody);
-                if (!versionMatcher.find()) {
+                long code = releaseVersionCode(release.optString("body", ""));
+                if (code < 0) {
                     throw new Exception("Cette Release n'indique pas son numéro de version : sa description doit "
                             + "contenir une ligne « versionCode: N ». Rien n'a été téléchargé.");
                 }
-                long code = Long.parseLong(versionMatcher.group(1));
                 String name = release.optString("name", release.getString("tag_name"));
                 apkUrl = foundApk;
                 checksumUrl = foundChecksum;
@@ -156,6 +151,29 @@ public final class UpdateActivity extends Activity {
         });
     }
 
+    /**
+     * The versionCode a Release states in its description: "versionCode: 21", "versionCode=21" or "versionCode 21" (the
+     * separator is optional, since a release once shipped with a space only and every box refused it); -1 when absent.
+     */
+    static long releaseVersionCode(String body) {
+        Matcher m = VERSION_CODE.matcher(body == null ? "" : body);
+        if (!m.find()) return -1;
+        try {
+            return Long.parseLong(m.group(1));
+        } catch (NumberFormatException tooLong) {
+            return -1;
+        }
+    }
+
+    private static final Pattern VERSION_CODE = Pattern.compile("(?i)\\bversionCode\\s*[:=]?\\s*(\\d+)\\b");
+
+    /** The lower-case hash at the start of a .sha256 file ("<hash>  app-release.apk"), or null if it is not one. */
+    static String parseChecksum(String file) {
+        if (file == null) return null;
+        String first = file.trim().split("\\s+")[0].toLowerCase(Locale.ROOT);
+        return first.matches("[0-9a-f]{64}") ? first : null;
+    }
+
     private long installedVersionCode() {
         try {
             PackageInfo p = getPackageManager().getPackageInfo(getPackageName(), 0);
@@ -175,8 +193,8 @@ public final class UpdateActivity extends Activity {
         executor.execute(() -> {
             File apk = null;
             try {
-                String checksum = request(checksumUrl).trim().split("\\s+")[0].toLowerCase(Locale.ROOT);
-                if (!checksum.matches("[0-9a-f]{64}")) throw new Exception("Format SHA-256 invalide.");
+                String checksum = parseChecksum(request(checksumUrl));
+                if (checksum == null) throw new Exception("Format SHA-256 invalide.");
                 File dir = new File(getCacheDir(), "ota");
                 if (!dir.exists() && !dir.mkdirs()) throw new Exception("Impossible de créer le cache OTA.");
                 apk = new File(dir, "cleanyourtv-update.apk");
@@ -214,21 +232,17 @@ public final class UpdateActivity extends Activity {
     }
 
     private void verifyApkCertificate(File apk) throws Exception {
-        PackageManager pm = getPackageManager();
-        PackageInfo installed;
-        PackageInfo downloaded;
-        if (Build.VERSION.SDK_INT >= 28) {
-            installed = pm.getPackageInfo(getPackageName(), PackageManager.GET_SIGNING_CERTIFICATES);
-            downloaded = pm.getPackageArchiveInfo(apk.getAbsolutePath(), PackageManager.GET_SIGNING_CERTIFICATES);
-            if (downloaded == null || downloaded.signingInfo == null || installed.signingInfo == null)
-                throw new Exception("Signature APK illisible.");
-            byte[][] certs = downloaded.signingInfo.getApkContentsSigners()[0].toByteArray().length > 0
-                    ? new byte[][]{downloaded.signingInfo.getApkContentsSigners()[0].toByteArray()} : new byte[0][];
-            if (certs.length == 0 || !toHex(MessageDigest.getInstance("SHA-256").digest(certs[0])).equals(EXPECTED_CERT))
-                throw new Exception("Certificat de signature non reconnu.");
-        } else {
+        if (Build.VERSION.SDK_INT < 28) {
             throw new Exception("Vérification de signature non prise en charge sur Android antérieur à 9.");
         }
+        PackageInfo downloaded = getPackageManager().getPackageArchiveInfo(apk.getAbsolutePath(),
+                PackageManager.GET_SIGNING_CERTIFICATES);
+        if (downloaded == null || downloaded.signingInfo == null) throw new Exception("Signature APK illisible.");
+        // Exactly one signer, with this fork's certificate: an APK signed by anyone else, or by several, is refused.
+        android.content.pm.Signature[] signers = downloaded.signingInfo.getApkContentsSigners();
+        if (signers == null || signers.length != 1
+                || !EXPECTED_CERT.equals(toHex(MessageDigest.getInstance("SHA-256").digest(signers[0].toByteArray()))))
+            throw new Exception("Certificat de signature non reconnu.");
         if (!getPackageName().equals(downloaded.packageName))
             throw new Exception("Identifiant d'application incorrect.");
         long code = Build.VERSION.SDK_INT >= 28 ? downloaded.getLongVersionCode() : downloaded.versionCode;
