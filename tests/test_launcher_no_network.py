@@ -30,6 +30,12 @@ launcher does use - `MainActivity` reads it off `NetworkCapabilities` to tell a 
 from an unconnected one, which asks for no permission - so it stays quiet, and one stand-in test below
 keeps it that way.
 
+This fork (adoftgggg/cleanyourtv) departs from that promise on purpose, in two places and no more:
+its own updater (`Ota.java`, used by `UpdateActivity` and `AutoUpdate`, which reads this fork's GitHub
+Releases and opens Android's installer) and the weather line (`HomeWeather.java`, Open-Meteo, only once a
+city is set). FORK_EXCEPTIONS below lists exactly what they need, documented in docs/launcher.md; any other
+permission, and any other source that opens a connection, still fails here.
+
 Run from the repository root: python3 -m unittest discover -s tests -v
 """
 import re
@@ -57,6 +63,23 @@ SHIPPED = {
     "yandex.tv.permission.ACCESS_TV_SOURCE",
     # Hisense's Launch Management lists only apps that request it (#3304); BootListing does nothing at boot.
     "android.permission.RECEIVE_BOOT_COMPLETED",
+}
+
+# This fork's only departures from the offline launcher, documented in docs/launcher.md ("This fork and the
+# network"). Keep this the single place they are listed: anything not named here is still judged as above.
+FORK_EXCEPTIONS = {
+    # The updater needs INTERNET to read the GitHub Release and download its APK, and REQUEST_INSTALL_PACKAGES to
+    # hand the verified APK to Android's installer; the weather line shares INTERNET.
+    "permissions": {
+        "android.permission.INTERNET",
+        "android.permission.REQUEST_INSTALL_PACKAGES",
+    },
+    # The only sources allowed to open a connection: the updater (UpdateActivity and AutoUpdate go through it) and
+    # the weather line. Paths are relative to launcher/app/src/main/java.
+    "network_sources": {
+        "com/gathin/tvhome/Ota.java",
+        "com/gathin/tvhome/HomeWeather.java",
+    },
 }
 
 # The shapes a network connection is opened with, in plain Java and in the libraries that wrap it. A
@@ -104,7 +127,17 @@ def network_permissions(names):
 
 def unreviewed_permissions(names):
     """The declared permissions the launcher does not ship, or [] - each one is an owner-visible grant."""
-    return sorted(set(names) - SHIPPED)
+    return sorted(set(names) - SHIPPED - FORK_EXCEPTIONS["permissions"])
+
+
+def unexcepted_network_permissions(names):
+    """network_permissions() less this fork's own INTERNET, so a vendor copy of the name still fails."""
+    return [name for name in network_permissions(names) if name not in FORK_EXCEPTIONS["permissions"]]
+
+
+def excepted_source(path, root=None):
+    """True for a source FORK_EXCEPTIONS allows to open a connection."""
+    return path.relative_to(root or SOURCES).as_posix() in FORK_EXCEPTIONS["network_sources"]
 
 
 def network_calls(text):
@@ -120,7 +153,7 @@ def java_files(root=None):
 
 class TreeTest(unittest.TestCase):
     def test_the_launcher_declares_no_network_permission(self):
-        found = network_permissions(permissions_in(MANIFEST.read_text(encoding="utf-8")))
+        found = unexcepted_network_permissions(permissions_in(MANIFEST.read_text(encoding="utf-8")))
         self.assertEqual([], found,
                          "launcher/app/src/main/AndroidManifest.xml declares %s: the launcher is "
                          "offline on purpose (AGENTS.md, docs/DOS-AND-DONTS.md), and a build that "
@@ -140,9 +173,16 @@ class TreeTest(unittest.TestCase):
         self.assertGreaterEqual(len(files), 60, "the sweep read %d Java files" % len(files))
         bad = []
         for path in files:
+            if excepted_source(path):
+                continue    # this fork's updater or weather line (FORK_EXCEPTIONS)
             for shape in network_calls(path.read_text(encoding="utf-8")):
                 bad.append("%s: %s" % (path.relative_to(ROOT), shape))
         self.assertEqual([], bad, "a launcher source reaches for the network:\n" + "\n".join(bad))
+
+    def test_the_fork_exceptions_still_exist(self):
+        """An allow-listed source that is renamed or removed leaves no stale entry behind."""
+        for name in FORK_EXCEPTIONS["network_sources"]:
+            self.assertTrue((SOURCES / name).is_file(), "FORK_EXCEPTIONS names %s, which is gone" % name)
 
 
 class TheManifestReader(unittest.TestCase):
@@ -181,8 +221,18 @@ class TheManifestReader(unittest.TestCase):
 
     def test_the_shipped_manifest_is_quiet(self):
         names = permissions_in(MANIFEST.read_text(encoding="utf-8"))
-        self.assertEqual([], network_permissions(names))
+        self.assertEqual([], unexcepted_network_permissions(names))
         self.assertEqual([], unreviewed_permissions(names))
+
+    def test_the_fork_exceptions_cover_nothing_else(self):
+        text = self.manifest('<uses-permission android:name="android.permission.INTERNET" />',
+                             '<uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />',
+                             '<uses-permission android:name="com.example.permission.INTERNET" />',
+                             '<uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />')
+        names = permissions_in(text)
+        self.assertEqual(["com.example.permission.INTERNET"], unexcepted_network_permissions(names))
+        self.assertEqual(["android.permission.READ_EXTERNAL_STORAGE", "com.example.permission.INTERNET"],
+                         unreviewed_permissions(names))
 
 
 class TheSweepOverTheSources(unittest.TestCase):
@@ -195,6 +245,13 @@ class TheSweepOverTheSources(unittest.TestCase):
         self.assertEqual(["okhttp3"], network_calls("import okhttp3.OkHttpClient;\n"))
         self.assertEqual(["WebView"], network_calls("  WebView view = new WebView(this);\n"))
         self.assertEqual(["WebView"], network_calls("import android.webkit.WebView;\n"))
+
+    def test_only_the_fork_exceptions_are_skipped(self):
+        base = SOURCES / "com" / "gathin" / "tvhome"
+        self.assertTrue(excepted_source(base / "Ota.java"))
+        self.assertTrue(excepted_source(base / "HomeWeather.java"))
+        for other in ("UpdateActivity.java", "AutoUpdate.java", "MainActivity.java"):
+            self.assertFalse(excepted_source(base / other), other)
 
     def test_the_capability_the_launcher_reads_is_not_a_connection(self):
         self.assertEqual([], network_calls(
