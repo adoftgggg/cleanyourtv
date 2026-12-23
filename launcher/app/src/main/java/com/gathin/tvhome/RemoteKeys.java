@@ -34,8 +34,9 @@ import java.util.regex.Pattern;
  * so both may call handle() for one event, and it answers each press once.
  * A target of "input:<input id>" switches to that TV input (an HDMI port) instead of opening an app, a target
  * of "inputs" opens the input switcher, for a remote whose source button sends a key Android does not map,
- * one of the action words (back, home, recents, mute, sleep, screensaver, settings, wifi, library) does that action, and
- * "package/.Activity" opens that activity rather than the app's launcher entry (an add-on's quick bar, say).
+ * one of the action words (back, home, recents, mute, sleep, screensaver, settings, wifi, library, notifications) does that action, and
+ * "package/.Activity" opens that activity rather than the app's launcher entry (an add-on's quick bar, say), and
+ * "action:<intent action>" starts that action (TCL's picture panel: action:android.settings.DISPLAY_SETTINGS).
  */
 final class RemoteKeys {
 
@@ -204,7 +205,7 @@ final class RemoteKeys {
                 @Override public void cancel(Runnable hold) { handler.removeCallbacks(hold); }
             });
         }
-        String button = event.getDeviceId() + ":" + event.getKeyCode() + ":" + event.getScanCode();
+        String button = button(event);
         if (event.getAction() == KeyEvent.ACTION_DOWN) {
             presses.down(button, event.getEventTime(), event.getRepeatCount(), holdApp, ctx,
                     target -> launch(ctx, target));
@@ -213,6 +214,18 @@ final class RemoteKeys {
                     target -> launch(ctx, target));
         }
         return true;
+    }
+
+    /**
+     * True when the press this event belongs to has run its hold entry, asked after handle() saw the event. For a
+     * caller that keeps the tap for itself (HomeKeyService, Home with home_long_press_home): the held press is done.
+     */
+    static boolean held(KeyEvent event) {
+        return presses != null && presses.held(button(event));
+    }
+
+    private static String button(KeyEvent event) {
+        return event.getDeviceId() + ":" + event.getKeyCode() + ":" + event.getScanCode();
     }
 
     /**
@@ -239,6 +252,7 @@ final class RemoteKeys {
         private static final class Press {
             long downAt = -1, upAt = -1;
             boolean fired;
+            boolean sawDown;  // true from down() until up() clears it; avoids a time-equality miss (#4920)
             Runnable hold;
             /** The helpers that saw this DOWN while its hold is pending, each with the way it opens a target. */
             final Map<Object, Consumer<String>> owners = new LinkedHashMap<>();
@@ -263,6 +277,7 @@ final class RemoteKeys {
             if (press.hold != null) timer.cancel(press.hold);   // its UP never came
             press.downAt = eventTime;
             press.fired = false;
+            press.sawDown = true;
             press.hold = null;
             press.owners.clear();
             if (holdApp == null) return;
@@ -287,11 +302,18 @@ final class RemoteKeys {
             }
         }
 
+        /** True when this button's current or last press ran its hold entry, from the timer or on its release. */
+        boolean held(String button) {
+            Press press = buttons.get(button);
+            return press != null && press.fired;
+        }
+
         void up(String button, long eventTime, long downTime, boolean canceled, String app, String holdApp,
                 Consumer<String> open) {
             Press press = buttons.computeIfAbsent(button, b -> new Press());
             if (press.upAt == eventTime) return;
-            boolean sawDown = press.downAt > press.upAt;
+            boolean sawDown = press.sawDown;
+            press.sawDown = false;
             press.upAt = eventTime;
             if (press.hold != null) {
                 timer.cancel(press.hold);
@@ -300,7 +322,9 @@ final class RemoteKeys {
             }
             if (canceled || (sawDown && press.fired)) return;
             // Without its DOWN (the service started while the button was held), the event's own down time will do.
-            open.accept(target(app, holdApp, eventTime - (sawDown ? press.downAt : downTime)));
+            long heldMs = eventTime - (sawDown ? press.downAt : downTime);
+            press.fired = holdApp != null && heldMs >= HOLD_MS;   // for held(): this release runs the hold entry, or not
+            open.accept(target(app, holdApp, heldMs));
         }
     }
 
@@ -345,6 +369,9 @@ final class RemoteKeys {
             case "back": return AccessibilityService.GLOBAL_ACTION_BACK;
             case "home": return AccessibilityService.GLOBAL_ACTION_HOME;
             case "recents": return AccessibilityService.GLOBAL_ACTION_RECENTS;
+            // The system opens its own panel (the Google TV dashboard, with the audio output and Wi-Fi tiles). Its
+            // activity needs STATUS_BAR_SERVICE, so "action:...TOGGLE_NOTIFICATION_HANDLER_PANEL" is refused.
+            case "notifications": return AccessibilityService.GLOBAL_ACTION_NOTIFICATIONS;
             case "sleep": return sdk >= 28 ? AccessibilityService.GLOBAL_ACTION_LOCK_SCREEN : 0;
             default: return 0;
         }
@@ -357,7 +384,7 @@ final class RemoteKeys {
     static boolean isAction(String target) {
         switch (target) {
             case "back": case "home": case "recents": case "mute": case "sleep":
-            case "screensaver": case "settings": case "wifi": case "library": case "ignore":
+            case "screensaver": case "settings": case "wifi": case "library": case "ignore": case "notifications":
                 return true;
             default:
                 return false;
@@ -388,8 +415,11 @@ final class RemoteKeys {
                 // launcher's own clock where the firmware has no such shortcut.
                 Intent dream = new Intent(Intent.ACTION_MAIN)
                         .setClassName("com.android.systemui", "com.android.systemui.Somnambulator");
-                if (ctx.getPackageManager().resolveActivity(dream, 0) == null) dream = new Intent(ctx, ClockActivity.class);
-                start(ctx, dream);
+                // Some Google TV 14 devices expose the native screensaver through the SLEEP action.
+                if (!start(ctx, dream)
+                        && !start(ctx, new Intent("com.google.android.pano.action.SLEEP"))) {
+                    start(ctx, new Intent(ctx, ClockActivity.class));
+                }
                 break;
             case "settings":
                 start(ctx, SystemSettings.intent(ctx, Settings.ACTION_SETTINGS));
@@ -407,10 +437,12 @@ final class RemoteKeys {
         return true;
     }
 
-    private static void start(Context ctx, Intent intent) {
+    private static boolean start(Context ctx, Intent intent) {
         try {
             ctx.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            return true;
         } catch (ActivityNotFoundException | SecurityException ignored) {
+            return false;
         }
     }
 
@@ -435,6 +467,13 @@ final class RemoteKeys {
                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
             } catch (ActivityNotFoundException ignored) {
             }
+            return;
+        }
+        if (pkg.startsWith("action:")) {
+            // An intent action, for vendor screens that close themselves unless opened by action, e.g.
+            // "action:android.settings.DISPLAY_SETTINGS" for TCL's picture panel (com.tcl.settings/.PictureActivity).
+            String action = pkg.substring("action:".length()).trim();
+            if (!action.isEmpty()) start(ctx, new Intent(action));
             return;
         }
         String guide = guidePackage(pkg);
