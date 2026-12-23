@@ -101,11 +101,28 @@ final class HomeWeather {
         ctx.getSharedPreferences(CACHE, Context.MODE_PRIVATE).edit().clear().apply();
     }
 
+    /**
+     * A reading taken at atMs can be shown at nowMs: it is less than STALE_MS old, and not from the future (a clock that
+     * went back, or the box's 1970 before network time, never shows a reading it cannot date).
+     */
+    static boolean fresh(long atMs, long nowMs) {
+        return atMs > 0 && nowMs >= atMs && nowMs - atMs <= STALE_MS;
+    }
+
+    /**
+     * How long to wait before the next fetch: REFRESH_MS after a reading, RETRY_MS after a failure, whichever ends last;
+     * 0 to fetch now. A time stamp in the future (the clock went back) counts as none, so a wrong clock never stalls it.
+     */
+    static long waitMs(long atMs, long failedMs, long nowMs) {
+        long next = atMs > 0 && atMs <= nowMs ? atMs + REFRESH_MS - nowMs : 0;
+        long retry = failedMs > 0 && failedMs <= nowMs ? failedMs + RETRY_MS - nowMs : 0;
+        return Math.max(0, Math.max(next, retry));
+    }
+
     /** "9°  ·  Nuageux", or empty when no city is set or the last reading is too old. */
     String line() {
         if (city(ctx).isEmpty()) return "";
-        long at = cache.getLong("at_ms", 0);
-        if (at <= 0 || System.currentTimeMillis() - at > STALE_MS) return "";
+        if (!fresh(cache.getLong("at_ms", 0), System.currentTimeMillis())) return "";
         int temp = (int) Math.round(Double.longBitsToDouble(cache.getLong("temp_c", 0)));
         return temp + "°  ·  " + ctx.getString(sky(cache.getInt("code", 3), cache.getBoolean("day", true)));
     }
@@ -113,10 +130,7 @@ final class HomeWeather {
     private void refresh() {
         main.removeCallbacks(tick);
         if (!running || city(ctx).isEmpty()) return;
-        long now = System.currentTimeMillis();
-        long next = cache.getLong("at_ms", 0) + REFRESH_MS - now;
-        long retry = cache.getLong("failed_ms", 0) + RETRY_MS - now;
-        long wait = Math.max(next, retry);
+        long wait = waitMs(cache.getLong("at_ms", 0), cache.getLong("failed_ms", 0), System.currentTimeMillis());
         if (wait > 0) {
             main.postDelayed(tick, wait);
             return;
