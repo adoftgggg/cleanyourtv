@@ -2965,11 +2965,9 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         if (shade == null) return;
         boolean on = getSharedPreferences(Config.SETTINGS_NAME, MODE_PRIVATE)
                 .getBoolean(NIGHT_MODE_KEY, getResources().getBoolean(R.bool.night_mode));
-        int hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY);
-        int start = getResources().getInteger(R.integer.night_start_hour);
-        int end = getResources().getInteger(R.integer.night_end_hour);
-        boolean night = start == end ? false : start < end ? hour >= start && hour < end : hour >= start || hour < end;
-        float alpha = on && night ? Math.max(0, Math.min(90, getResources().getInteger(R.integer.night_dim))) / 100f : 0f;
+        float alpha = NightMode.shadeAlpha(on, Calendar.getInstance().get(Calendar.HOUR_OF_DAY),
+                getResources().getInteger(R.integer.night_start_hour), getResources().getInteger(R.integer.night_end_hour),
+                getResources().getInteger(R.integer.night_dim));
         if (shade.getAlpha() == alpha && (alpha > 0) == (shade.getVisibility() == View.VISIBLE)) return;
         shade.animate().cancel();
         shade.setVisibility(alpha > 0 ? View.VISIBLE : View.GONE);
