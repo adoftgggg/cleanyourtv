@@ -3,10 +3,18 @@
 [Back to the README](../README.md#the-launcher)
 
 A small native home screen for Android TV: **about 609 KB**, plain Java, built for TVs with 1 GB of RAM.
-No blur, no video, no network permission, no background services. This page has the details the
+No blur, no video, no background services. This page has the details the
 README leaves out: settings, languages, remote keys and building it yourself. Every key a theme can
 set is in [`themes/README.md`](../themes/README.md#keys), and the opt-in switches with their
 screenshots are in [`docs/switches.md`](switches.md).
+
+**This fork and the network.** Upstream's launcher has no network permission; this fork's has `INTERNET`
+(and `REQUEST_INSTALL_PACKAGES`) for two things only. Updates: the latest GitHub Release of
+`adoftgggg/cleanyourtv`, checked at most once a day while Home is on screen, its APK verified against
+the Release's SHA-256 and this fork's signing certificate before Android's installer opens (`Ota.java`).
+Weather: `api.open-meteo.com`, and `geocoding-api.open-meteo.com` for the city search, only once a city
+is set and only while Home is on screen (`HomeWeather.java`). Nothing else is contacted, and there is no
+analytics or telemetry.
 
 ## Which TVs
 
@@ -83,23 +91,34 @@ of the mode - and leaving the mode is where the new order is saved, so Back twic
 
 The launcher's own page has these rows, top to bottom:
 
-- **Reorder apps**, only with `launcher_settings_button`, the same as the menu's.
+- **Reorder apps**, only with `launcher_settings_button` (on by default in this fork), the same as the menu's.
 - **Apps per row** 4, 5, 6 or 7; **Rows below dock** 0 to 3, how many rows of tiles stay visible under the
   dock band; **Dock band opacity** 100%, 70%, 50% or 30%. The last two only do anything while the dock is
   its own row (`dock_row`, on by default).
 - **Clock**: **System** follows the TV's 12- or 24-hour setting; **12-hour** or **24-hour** sets the launcher's
   clocks (Home and the clock screensaver) to that, whatever the TV uses (`clock_format` in a theme).
+- **Weather above the date**: Off, or a city typed with the remote's keyboard and picked from the matches.
+  The current temperature and sky then show above the date, from Open-Meteo, refreshed at most every
+  30 minutes while Home is on screen. Off clears the city and hides the line.
 - **Wallpaper**: one picture from the theme's collection (or its `wallpaper.jpg`), **None**, or **Theme
   default**. A pick holds that picture and stops the rotation until you choose Theme default, press
   Follow theme, or push the theme again.
 - **Animations** on or off, and **Advanced effects** (tile lift, icon zoom and smooth ambient-colour
   transitions; they may use more memory) once animations are on.
+- **Night mode (dimmer from 10 pm to 7 am)** on or off: Home is dimmed by `night_dim` percent between
+  `night_start_hour` and `night_end_hour` (`config.xml`, 22 to 7 and 40% as shipped; the row's label
+  names the shipped hours). On by default (`night_mode`).
+- **Appearance**: **Dark** (the default) or **Light**, for every launcher screen.
 - **Open on start**, only with `open_on_start_choice`: Off, or an app that opens instead of Home the first
   time Home comes up after the TV starts. Once per boot, so Home and Back still reach the launcher.
 - **Follow theme (reset on-TV choices)**, which clears every choice above. Pushing or resetting a theme
   clears them too.
-- **Choose default home** opens Android's home picker, and **TV system settings** the TV's own settings
-  page.
+- **Choose default home** opens Android's home picker.
+- **Mise à jour** (Update) opens this fork's Update screen: it checks the latest Release, and OK
+  downloads it, verifies it and opens Android's installer.
+- **Automatic updates** on (the default) or off: the same check at most once a day when Home comes to
+  the front; a verified update opens the installer over Home, never over an app, and needs one OK.
+- **TV system settings** opens the TV's own settings page.
 
 **Change the default home:** Launcher settings and the optional Default-home tile
 (`show_home_settings_shortcut`) open Android's home picker. Choose the original launcher to stop using

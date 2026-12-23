@@ -280,7 +280,10 @@ debloat list. What the audit cannot do is prove intent: [docs/privacy.md](docs/p
 ## The launcher
 
 A small native home screen for Android TV: **about 609 KB**, plain Java, built for TVs with 1 GB of RAM.
-No blur, no video, no network permission, no background services. The **TV** needs Android 8.0 (API 26)
+No blur, no video, no background services. This fork's launcher goes online for two things only: its
+updates (the GitHub Releases of `adoftgggg/cleanyourtv`) and, once a city is set, the weather line
+(`api.open-meteo.com` and `geocoding-api.open-meteo.com`); no analytics ([details](docs/launcher.md)).
+The **TV** needs Android 8.0 (API 26)
 or newer, the `minSdk` in [`launcher/app/build.gradle`](launcher/app/build.gradle); what is left on an older
 set is in [Troubleshooting](docs/TROUBLESHOOTING.md).
 
