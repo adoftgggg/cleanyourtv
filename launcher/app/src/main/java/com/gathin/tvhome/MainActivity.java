@@ -563,7 +563,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         heroBackdrop = findViewById(R.id.heroBackdrop);
         heroBanner = findViewById(R.id.heroBanner);
         heroBannerNext = findViewById(R.id.heroBannerNext);
-        heroBanners = new HeroBanner(this, handler, this::onHeroBanner);
+        heroBanners = new HeroBanner(this, handler, this::onHeroBanner, getResources().getBoolean(R.bool.rtl_menu_bar));
         cinematic = cfg.cinematicHome;
         glowStyle = cfg.glowStyle;
         heroDotsShown = cfg.cinematicDots;
@@ -585,8 +585,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         }
         if (cfg.headerWhite) {
             // The clock's own white for the date and the line before it, instead of their dimmed whites.
-            ((TextView) findViewById(R.id.date)).setTextColor(Color.WHITE);
-            findViewById(R.id.clockDivider).setBackgroundColor(Color.WHITE);
+            ((TextView) findViewById(R.id.date)).setTextColor(getColor(R.color.ui_text));
+            findViewById(R.id.clockDivider).setBackgroundColor(getColor(R.color.ui_text));
         }
         if (getResources().getBoolean(R.bool.rtl_menu_bar)) {
             // Center Hebrew greetings over the numeric time, independent of a visible AM/PM label. The clock's row
@@ -2176,7 +2176,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
      * banner is made in the background (HeroBanner), and the other dock apps' with it, so the next focus has it ready.
      */
     private void showHeroBanner(int position, float dockTopInRoot) {
-        if (heroBanner == null) return;   // a layout without the backdrop (layout-iw)
+        if (heroBanner == null) return;   // a theme's or vendor's layout without the backdrop
         String key = adapter.keyAt(position);
         ComponentName component = adapter.bannerComponentAt(position);
         if (key == null || component == null) {

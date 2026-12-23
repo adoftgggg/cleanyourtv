@@ -6,7 +6,9 @@
     <color name="ui_text">#FF121821</color>
     <color name="ui_text_strong">#F2121821</color>
     <color name="ui_text_soft">#E6121821</color>
+    <color name="ui_text_bright">#D9121821</color>
     <color name="ui_text_dim">#B3121821</color>
+    <color name="ui_text_muted">#99121821</color>
     <color name="ui_text_date">#A6121821</color>
     <color name="ui_text_faint">#99121821</color>
     <color name="ui_text_lunar">#80121821</color>
