@@ -44,8 +44,12 @@ final class AutoUpdate {
         return ctx.getSharedPreferences(Config.SETTINGS_NAME, Context.MODE_PRIVATE).getBoolean(KEY, true);
     }
 
+    /** Switching it on checks at the next return to Home, rather than up to a day after the last check. */
     static void setEnabled(Context ctx, boolean on) {
-        ctx.getSharedPreferences(Config.SETTINGS_NAME, Context.MODE_PRIVATE).edit().putBoolean(KEY, on).apply();
+        SharedPreferences.Editor edit = ctx.getSharedPreferences(Config.SETTINGS_NAME, Context.MODE_PRIVATE).edit()
+                .putBoolean(KEY, on);
+        if (on) edit.remove(CHECKED_KEY);
+        edit.apply();
     }
 
     /** A check is due: never done, a day has passed, or the clock went back past the last one. */
