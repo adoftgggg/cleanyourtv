@@ -4,7 +4,7 @@
     android:id="@+id/root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#FF000000">
+    android:background="@color/home_background">
 
     <!-- Time-of-day backdrop, drawn once a minute (config.xml sky_intensity; 0 keeps it hidden).
          Keep in step with layout/activity_main.xml: every view there must exist here too. -->
@@ -31,6 +31,37 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:alpha="0" />
+
+    <!-- The focused dock app's own TV banner, top right in the room above the dock, at most 2.5 times its own size so
+         it stays sharp, its edges faded out in the bitmap itself (HeroBanner). Two views so one app's banner fades
+         into the next; only they fade, never this full-screen frame, which would need an offscreen buffer. -->
+    <FrameLayout
+        android:id="@+id/heroBackdrop"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:visibility="gone"
+        android:importantForAccessibility="no">
+
+        <ImageView
+            android:id="@+id/heroBanner"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="top|left"
+            android:layout_marginTop="112dp"
+            android:alpha="0"
+            android:scaleType="center"
+            android:importantForAccessibility="no" />
+
+        <ImageView
+            android:id="@+id/heroBannerNext"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="top|left"
+            android:layout_marginTop="112dp"
+            android:alpha="0"
+            android:scaleType="center"
+            android:importantForAccessibility="no" />
+    </FrameLayout>
 
     <!-- Race-weekend panel (a theme's race_calendar, see RaceWeekend), mirrored: under the clock on the right. -->
     <LinearLayout
@@ -63,7 +94,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:singleLine="true"
-                    android:textColor="#B3FFFFFF"
+                    android:textColor="@color/ui_text_dim"
                     android:textSize="12sp"
                     android:fontFamily="@string/font_medium"
                     android:letterSpacing="0.22"
@@ -76,7 +107,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
                     android:singleLine="true"
-                    android:textColor="#99FFFFFF"
+                    android:textColor="@color/ui_text_muted"
                     android:textSize="12sp"
                     android:fontFamily="@string/font_medium"
                     android:letterSpacing="0.12"
@@ -97,7 +128,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
             android:singleLine="true"
-            android:textColor="#FFFFFFFF"
+            android:textColor="@color/ui_text"
             android:textSize="34sp"
             android:fontFamily="@string/font_light"
             android:letterSpacing="-0.01"
@@ -109,7 +140,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="12dp"
             android:singleLine="true"
-            android:textColor="#99FFFFFF"
+            android:textColor="@color/ui_text_muted"
             android:textSize="12sp"
             android:fontFamily="@string/font_medium"
             android:letterSpacing="0.12" />
@@ -150,7 +181,7 @@
             android:layout_height="wrap_content"
             android:layout_gravity="right"
             android:gravity="right"
-            android:textColor="#FFFFFFFF"
+            android:textColor="@color/ui_text"
             android:textSize="48sp"
             android:fontFamily="@string/font_light"
             android:letterSpacing="-0.02"
@@ -166,7 +197,7 @@
             android:layout_marginEnd="4dp"
             android:layout_marginTop="12dp"
             android:singleLine="true"
-            android:textColor="#B3FFFFFF"
+            android:textColor="@color/ui_text_dim"
             android:textSize="15sp"
             android:fontFamily="@string/font_light"
             android:visibility="gone" />
@@ -216,6 +247,22 @@
                     android:layout_marginBottom="9dp"
                     android:orientation="vertical">
 
+                    <!-- The weather now ("9°  ·  Nuageux"), above the date, from the Weather add-on (weather_app). -->
+                    <TextView
+                        android:id="@+id/weatherLine"
+                        android:gravity="right"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginBottom="6dp"
+                        android:singleLine="true"
+                        android:ellipsize="end"
+                        android:textColor="@color/ui_text_strong"
+                        android:textSize="18sp"
+                        android:fontFamily="@string/font_regular"
+                        android:letterSpacing="0.02"
+                        android:includeFontPadding="false"
+                        android:visibility="gone" />
+
                     <!-- Shamsi date ("27 Mehr 1405"), shown when shamsi_date is on. -->
                     <TextView
                         android:id="@+id/shamsiDate"
@@ -224,7 +271,7 @@
                         android:layout_height="wrap_content"
                         android:singleLine="true"
                         android:ellipsize="end"
-                        android:textColor="#E6FFFFFF"
+                        android:textColor="@color/ui_text_soft"
                         android:textSize="17sp"
                         android:fontFamily="@string/font_regular"
                         android:letterSpacing="0.02"
@@ -240,7 +287,7 @@
                         android:ellipsize="end"
                         android:format12Hour="@string/date_format"
                         android:format24Hour="@string/date_format"
-                        android:textColor="#A6FFFFFF"
+                        android:textColor="@color/ui_text_date"
                         android:textSize="14sp"
                         android:fontFamily="@string/font_regular"
                         android:letterSpacing="0.14"
@@ -255,7 +302,7 @@
                             android:layout_marginTop="4dp"
                             android:singleLine="true"
                             android:ellipsize="end"
-                            android:textColor="#80FFFFFF"
+                            android:textColor="@color/ui_text_lunar"
                             android:textSize="14sp"
                             android:fontFamily="@string/font_regular"
                             android:letterSpacing="0.14"
@@ -271,7 +318,7 @@
                     android:layout_marginStart="16dp"
                     android:layout_marginEnd="16dp"
                     android:layout_marginBottom="8dp"
-                    android:background="#33FFFFFF" />
+                    android:background="@color/ui_divider" />
 
                 <LinearLayout
                     android:layout_width="wrap_content"
@@ -288,7 +335,7 @@
                         android:autoSizeMaxTextSize="12sp"
                         android:autoSizeStepGranularity="1sp"
                         android:ellipsize="end"
-                        android:textColor="#8CFFFFFF"
+                        android:textColor="@color/ui_text_faint"
                         android:textSize="12sp"
                         android:fontFamily="@string/font_medium"
                         android:letterSpacing="0"
@@ -310,7 +357,7 @@
                             android:layout_marginBottom="8dp"
                             android:format12Hour="a"
                             android:format24Hour=""
-                            android:textColor="#B3FFFFFF"
+                            android:textColor="@color/ui_text_dim"
                             android:textSize="15sp"
                             android:fontFamily="@string/font_medium"
                             android:letterSpacing="0"
@@ -324,7 +371,7 @@
                             android:layout_marginEnd="6dp"
                             android:format12Hour="h:mm"
                             android:format24Hour="HH:mm"
-                            android:textColor="#FFFFFFFF"
+                            android:textColor="@color/ui_text"
                             android:textSize="52sp"
                             android:fontFamily="@string/font_light"
                             android:letterSpacing="-0.04"
@@ -350,7 +397,7 @@
                 android:layout_marginTop="2dp"
                 android:singleLine="true"
                 android:ellipsize="end"
-                android:textColor="#D9FFFFFF"
+                android:textColor="@color/ui_text_bright"
                 android:textSize="14sp"
                 android:fontFamily="@string/font_medium"
                 android:letterSpacing="0.04"
@@ -446,5 +493,17 @@
         android:layout_width="10dp"
         android:layout_height="10dp"
         android:alpha="0"
+        android:importantForAccessibility="no" />
+    <!-- Night mode (night_mode): a black veil over all of Home from night_start_hour to night_end_hour, so the
+         screen does not light up a dark room. Never focusable or clickable: the remote works through it. -->
+    <View
+        android:id="@+id/nightShade"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="#FF000000"
+        android:alpha="0"
+        android:visibility="gone"
+        android:clickable="false"
+        android:focusable="false"
         android:importantForAccessibility="no" />
 </FrameLayout>

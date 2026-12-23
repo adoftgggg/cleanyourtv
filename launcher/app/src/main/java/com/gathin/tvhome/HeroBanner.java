@@ -42,6 +42,8 @@ final class HeroBanner {
     private static final float MAX_UPSCALE = 2.5f;
 
     private final Context ctx;
+    /** Hebrew (rtl_menu_bar): the banner sits on the left, so its right edge, towards the shelf's name, fades. */
+    private final boolean mirrored;
     private final Handler main;
     private final Listener listener;
     private final ExecutorService worker = Executors.newSingleThreadExecutor(r -> {
@@ -62,8 +64,9 @@ final class HeroBanner {
     /** Bumped by clear(): a result painted before it is dropped, as its app may have new artwork. */
     private int generation;
 
-    HeroBanner(Context ctx, Handler main, Listener listener) {
+    HeroBanner(Context ctx, Handler main, Listener listener, boolean mirrored) {
         this.ctx = ctx.getApplicationContext();
+        this.mirrored = mirrored;
         this.main = main;
         this.listener = listener;
     }
@@ -147,7 +150,9 @@ final class HeroBanner {
         Paint mask = new Paint(Paint.ANTI_ALIAS_FLAG);
         mask.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_IN));
         // A long fade on the side that faces the shelf's name, so a light banner never reads as a grey slab.
-        mask.setShader(new LinearGradient(0, 0, w * 0.4f, 0, 0x00000000, 0xFF000000, Shader.TileMode.CLAMP));
+        mask.setShader(mirrored
+                ? new LinearGradient(w, 0, w * 0.6f, 0, 0x00000000, 0xFF000000, Shader.TileMode.CLAMP)
+                : new LinearGradient(0, 0, w * 0.4f, 0, 0x00000000, 0xFF000000, Shader.TileMode.CLAMP));
         c.drawRect(0, 0, w, h, mask);
         mask.setShader(new LinearGradient(0, 0, 0, h, new int[] {0x00000000, 0xFF000000, 0xFF000000, 0x00000000},
                 new float[] {0f, 0.35f, 0.6f, 1f}, Shader.TileMode.CLAMP));
