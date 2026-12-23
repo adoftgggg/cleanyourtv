@@ -52,6 +52,14 @@ SPECIFIER = re.compile(r"%(?:(\d+)\$)?[-#+ 0,(]*\d*(?:\.\d+)?([a-zA-Z%])")
 # getString(R.string.x, ...), res.getString(...), ctx.getString(...), getQuantityString(R.plurals.x, n, ...)
 # group 2 is `string` or `plurals`, group 3 the name, group 4 the word after it (',' with arguments, ')' without).
 CALL = re.compile(r"\b(?:getString|getQuantityString)\(\s*(R\.(string|plurals)\.([a-z0-9_]+))\s*([,)])")
+# A language folder: values-fr, values-ast, values-pt-rPT, values-b+sr+Latn. Other qualifiers are not
+# translations: this fork's values-notnight/ holds only the light appearance's colours, no strings.
+LANGUAGE_FOLDER = re.compile(r"values-(?:[a-z]{2,3}(?:-r[A-Z]{2})?|b\+[a-z]{2,3}(?:\+[A-Za-z0-9]+)*)")
+
+
+def language_folders(res=RES):
+    """The res/values-* folders that are translations, so a language folder without strings.xml still fails."""
+    return sorted(p for p in Path(res).iterdir() if p.is_dir() and LANGUAGE_FOLDER.fullmatch(p.name))
 
 
 def attribute(attrs, name):
@@ -129,7 +137,7 @@ def format_problems(res=RES):
     default_strings, default_plurals = catalog(Path(res) / "values" / "strings.xml")
     plural_names = {name for name, _ in default_plurals}
     out = []
-    for folder in sorted(p for p in Path(res).iterdir() if p.is_dir() and p.name.startswith("values-")):
+    for folder in language_folders(res):
         page = f"{folder.name}/strings.xml"
         if not (folder / "strings.xml").is_file():
             out.append(f"{page}: the folder has no strings.xml")
@@ -241,7 +249,7 @@ class ShippedStringsTest(unittest.TestCase):
         self.assertTrue(default_plurals, "the plurals were not read")
         self.assertTrue(any(specifiers(body) for body in default_strings.values()),
                         "no specifier was read out of values/strings.xml")
-        folders = [p for p in RES.iterdir() if p.is_dir() and p.name.startswith("values-")]
+        folders = language_folders()
         self.assertGreaterEqual(len(folders), 30, "the language folders were not read")
         pairs = with_specifiers = 0
         for folder in folders:
@@ -392,6 +400,27 @@ class CallSiteReaderTest(unittest.TestCase):
     def test_the_call_sites_are_read_with_their_file(self):
         sites = call_sites(self.tree("void f() { getString(R.string.a, 1, 2); }\n"))
         self.assertEqual([("a/Main.java", "string", "a", 2)], sites)
+
+
+class LanguageFolders(unittest.TestCase):
+    """Only language folders are translations; a qualifier folder such as values-notnight is not."""
+
+    def test_language_folders_are_told_from_other_qualifiers(self):
+        for name in ("values-fr", "values-ast", "values-pt-rPT", "values-zh-rTW", "values-b+sr+Latn",
+                     "values-b+es+419"):
+            self.assertTrue(LANGUAGE_FOLDER.fullmatch(name), name)
+        for name in ("values-notnight", "values-night", "values-v26", "values-television", "values-land"):
+            self.assertFalse(LANGUAGE_FOLDER.fullmatch(name), name)
+
+    def test_a_language_folder_without_strings_still_fails(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            res = Path(tmp)
+            (res / "values").mkdir()
+            (res / "values" / "strings.xml").write_text("<resources>\n</resources>\n", encoding="utf-8")
+            (res / "values-notnight").mkdir()
+            (res / "values-notnight" / "colors_ui.xml").write_text("<resources />\n", encoding="utf-8")
+            (res / "values-de").mkdir()
+            self.assertEqual(["values-de/strings.xml: the folder has no strings.xml"], format_problems(res))
 
 
 if __name__ == "__main__":
