@@ -80,8 +80,11 @@ public final class UpdateActivity extends Activity {
         action = label("Rechercher à nouveau", 20, 0xFFFFFFFF);
         action.setFocusable(true);
         action.setClickable(true);
-        action.setPadding(18, 18, 18, 18);
-        LinearLayout.LayoutParams actionParams = new LinearLayout.LayoutParams(-1, -2);
+        // The launcher settings' white focus pill: without it nothing on screen showed that OK would press this.
+        action.setBackgroundResource(R.drawable.settings_choice_bg);
+        action.setTextColor(getColorStateList(R.color.settings_choice_text));
+        action.setPadding(28, 18, 28, 18);
+        LinearLayout.LayoutParams actionParams = new LinearLayout.LayoutParams(-2, -2);
         actionParams.topMargin = 28;
         root.addView(action, actionParams);
         action.setOnClickListener(v -> checkRelease());
@@ -134,6 +137,7 @@ public final class UpdateActivity extends Activity {
                 remoteVersionName = name;
                 runOnUiThread(() -> {
                     action.setEnabled(true);
+                    action.requestFocus();   // a disabled view loses focus; give it back to the remote
                     if (remoteVersionCode <= installedVersionCode()) {
                         status.setText("Aucune mise à jour disponible. Version installée : "
                                 + installedVersionName() + " (" + installedVersionCode() + ").");
@@ -245,6 +249,7 @@ public final class UpdateActivity extends Activity {
             status.setText("APK vérifié. Confirme l'installation dans l'installateur Android.");
             action.setText("Terminé");
             action.setEnabled(true);
+            action.requestFocus();   // a disabled view loses focus; give it back to the remote
         } catch (Exception e) {
             showError("Impossible d'ouvrir l'installateur : " + e.getMessage());
         }
@@ -255,6 +260,7 @@ public final class UpdateActivity extends Activity {
         status.setText("Autorise CleanYourTV à installer des applications. Active « Autoriser depuis cette source », puis reviens ici.");
         action.setText("Ouvrir les paramètres d'installation");
         action.setEnabled(true);
+        action.requestFocus();   // a disabled view loses focus; give it back to the remote
         action.setOnClickListener(v -> openInstallPermissionSettings());
         try {
             Intent settings = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
@@ -286,6 +292,7 @@ public final class UpdateActivity extends Activity {
                 status.setText("Android indique toujours que l'installation depuis cette source est désactivée. Active l'autorisation pour CleanYourTV, puis appuie sur le bouton ci-dessous.");
                 action.setText("Vérifier à nouveau");
                 action.setEnabled(true);
+                action.requestFocus();   // a disabled view loses focus; give it back to the remote
                 action.setOnClickListener(v -> {
                     if (Build.VERSION.SDK_INT < 26 || getPackageManager().canRequestPackageInstalls()) {
                         File apk = new File(new File(getCacheDir(), "ota"), "cleanyourtv-update.apk");
@@ -309,6 +316,7 @@ public final class UpdateActivity extends Activity {
         try {
             int code = c.getResponseCode();
             InputStream stream = code >= 200 && code < 300 ? c.getInputStream() : c.getErrorStream();
+            if (stream == null) throw new Exception("GitHub HTTP " + code);
             ByteArrayOutputStream out = new ByteArrayOutputStream();
             byte[] buffer = new byte[8192];
             int n;
@@ -328,6 +336,7 @@ public final class UpdateActivity extends Activity {
         runOnUiThread(() -> {
             status.setText(message);
             action.setEnabled(true);
+            action.requestFocus();   // a disabled view loses focus; give it back to the remote
             action.setText("Réessayer");
             action.setOnClickListener(v -> checkRelease());
             progress.setVisibility(View.GONE);
