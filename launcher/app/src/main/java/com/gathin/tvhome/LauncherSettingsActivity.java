@@ -372,7 +372,7 @@ public final class LauncherSettingsActivity extends Activity {
             }
             List<HomeWeather.Place> result = found;
             runOnUiThread(() -> {
-                if (isFinishing()) return;
+                if (isFinishing() || isDestroyed()) return;
                 if (result == null) {
                     Toast.makeText(this, R.string.weather_search_failed, Toast.LENGTH_LONG).show();
                 } else if (result.isEmpty()) {
