@@ -56,6 +56,12 @@
     <string name="settings_section_system">System</string>
     <string name="night_mode_state">Night mode (dimmer from 10 pm to 7 am): %1$s</string>
     <string name="weather_city_state">Weather above the date: %1$s</string>
+    <string name="appearance_state">Appearance: %1$s</string>
+    <string name="appearance_dark">Dark</string>
+    <string name="appearance_light">Light</string>
+    <string name="auto_update_state">Automatic updates: %1$s</string>
+    <string name="auto_update_ready">CleanYourTV %1$s is ready: confirm the installation.</string>
+    <string name="auto_update_permission">CleanYourTV %1$s is ready. To install it, allow CleanYourTV to install apps in Launcher settings, Update.</string>
     <string name="weather_search_title">City for the weather</string>
     <string name="weather_search_hint">Type a city name</string>
     <string name="weather_search_none">No city found for “%1$s”.</string>

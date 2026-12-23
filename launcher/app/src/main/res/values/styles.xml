@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <style name="Theme.TvHome" parent="android:Theme.Material.NoActionBar.Fullscreen">
-        <item name="android:windowBackground">@android:color/black</item>
+        <item name="android:windowBackground">@color/home_background</item>
         <item name="android:colorBackground">@android:color/black</item>
         <item name="android:windowAnimationStyle">@null</item>
     </style>
@@ -66,7 +66,7 @@
         <item name="android:paddingBottom">10dp</item>
         <item name="android:textAllCaps">true</item>
         <item name="android:letterSpacing">0.12</item>
-        <item name="android:textColor">#FF61C987</item>
+        <item name="android:textColor">@color/settings_accent</item>
         <item name="android:textSize">16sp</item>
         <item name="android:textStyle">bold</item>
     </style>
@@ -76,7 +76,7 @@
         <item name="android:layout_height">wrap_content</item>
         <item name="android:layout_marginTop">20dp</item>
         <item name="android:layout_marginBottom">10dp</item>
-        <item name="android:textColor">#FFE6EBF0</item>
+        <item name="android:textColor">@color/settings_label</item>
         <item name="android:textSize">20sp</item>
     </style>
     <!-- Help text under a row. -->
@@ -86,7 +86,7 @@
         <item name="android:layout_marginTop">8dp</item>
         <item name="android:paddingStart">24dp</item>
         <item name="android:paddingEnd">24dp</item>
-        <item name="android:textColor">#FFA9B6C2</item>
+        <item name="android:textColor">@color/settings_hint</item>
         <item name="android:textSize">16sp</item>
         <item name="android:lineSpacingMultiplier">1.15</item>
     </style>

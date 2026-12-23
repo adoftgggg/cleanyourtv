@@ -4,20 +4,20 @@
 <selector xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:state_focused="true">
         <shape android:shape="rectangle">
-            <solid android:color="#FFFFFFFF" />
+            <solid android:color="@color/settings_focus" />
             <corners android:radius="14dp" />
         </shape>
     </item>
     <item android:state_selected="true">
         <shape android:shape="rectangle">
-            <solid android:color="#3361C987" />
+            <solid android:color="@color/settings_selected_fill" />
             <corners android:radius="14dp" />
-            <stroke android:width="2dp" android:color="#FF61C987" />
+            <stroke android:width="2dp" android:color="@color/settings_accent" />
         </shape>
     </item>
     <item>
         <shape android:shape="rectangle">
-            <solid android:color="#FF1C232B" />
+            <solid android:color="@color/settings_row" />
             <corners android:radius="14dp" />
         </shape>
     </item>
