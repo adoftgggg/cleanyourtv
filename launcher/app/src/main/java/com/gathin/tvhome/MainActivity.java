@@ -171,8 +171,12 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     /** The app whose banner is wanted (null: none), and the one heroBanner shows. */
     private String heroBannerWanted, heroBannerKey;
     private HeroBanner heroBanners;
-    /** How strongly the backdrop banner shows: present, never louder than the tiles over it. */
-    private static final float BACKDROP_ALPHA = 0.4f;
+    /** The card shows whole: sharp artwork, not a watermark. */
+    private static final float BACKDROP_ALPHA = 1f;
+    /** Where the card may sit, set by showHeroBanner: the room's top and height, and the side margin. */
+    private int heroRoomTop, heroRoomH, heroInset;
+    /** The light appearance (Appearance), read once: tiles, glow and the card follow it. */
+    private boolean lightAppearance;
     /** config.xml cinematic_dots: false leaves the dock position dots out of the cinematic shelf. */
     private boolean heroDotsShown = true;
     /** The artwork's opacity behind the cinematic shelf (config.xml cinematic_art); 0 leaves it out. */
@@ -563,7 +567,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         heroBackdrop = findViewById(R.id.heroBackdrop);
         heroBanner = findViewById(R.id.heroBanner);
         heroBannerNext = findViewById(R.id.heroBannerNext);
-        heroBanners = new HeroBanner(this, handler, this::onHeroBanner, getResources().getBoolean(R.bool.rtl_menu_bar));
+        lightAppearance = Appearance.light(this);
+        heroBanners = new HeroBanner(this, handler, this::onHeroBanner, heroCardStyle());
         cinematic = cfg.cinematicHome;
         glowStyle = cfg.glowStyle;
         heroDotsShown = cfg.cinematicDots;
@@ -1759,7 +1764,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         float alpha = GridNavigation.idleAlpha(pos, COLUMNS, dockEditing, dockEditSlot, reordering);
         if (alpha < 1f || reordering) return alpha;
         // While a tile has focus the others step back, so the focused one is obvious from across the room.
-        if (glassShown && pos != RecyclerView.NO_POSITION && pos != lastFocused) return UNFOCUSED_ALPHA;
+        if (glassShown && pos != RecyclerView.NO_POSITION && pos != lastFocused) return lightAppearance ? 0.8f : UNFOCUSED_ALPHA;
         return 1f;
     }
 
@@ -2183,9 +2188,17 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             fadeOutHeroBanner();
             return;
         }
-        int top = ((ViewGroup.MarginLayoutParams) heroBanner.getLayoutParams()).topMargin;
         int screenW = root.getWidth() > 0 ? root.getWidth() : getResources().getDisplayMetrics().widthPixels;
-        heroBanners.setRoom(Math.round(screenW * 0.45f), Math.round(dockTopInRoot) - top);
+        // The room: under the top buttons, above the dock with a gap; the card at most 80% of its height and a third of
+        // the screen wide, on the side away from the shelf's name and as far from the edge as the name is.
+        heroRoomTop = Math.round(112 * density);
+        heroRoomH = Math.round(dockTopInRoot - 16 * density) - heroRoomTop;
+        Rect name = new Rect(0, 0, heroName.getWidth(), heroName.getHeight());
+        root.offsetDescendantRectToMyCoords(heroName, name);
+        boolean rtl = getResources().getBoolean(R.bool.rtl_menu_bar);
+        int inset = rtl ? screenW - name.right : name.left;
+        heroInset = inset > 0 && inset < screenW / 4 ? inset : Math.round(60 * density);
+        heroBanners.setRoom(Math.round(screenW * 0.32f), Math.round(heroRoomH * 0.8f));
         heroBannerWanted = key;
         heroBanners.request(key, component);
         for (int i = 0, n = Math.min(COLUMNS, adapter.appCount()); i < n; i++) {
@@ -2210,19 +2223,45 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         }
         heroBannerNext.animate().cancel();
         final ImageView in = heroBannerNext, out = heroBanner;
+        placeHeroCard(in, bitmap);
         in.setImageBitmap(bitmap);
         if (!animate) {
             in.setAlpha(BACKDROP_ALPHA);
+            in.setScaleX(1f);
+            in.setScaleY(1f);
             out.setAlpha(0f);
             out.setImageDrawable(null);
         } else {
-            // A crossfade: never a gap with no banner, and each view fades alone, without an offscreen layer.
-            in.animate().alpha(BACKDROP_ALPHA).setDuration(360).start();
-            out.animate().alpha(0f).setDuration(240).withEndAction(() -> out.setImageDrawable(null)).start();
+            // A crossfade with the new card settling from 96%: never a gap, each view fades alone, no offscreen layer.
+            in.setScaleX(0.96f);
+            in.setScaleY(0.96f);
+            in.animate().alpha(BACKDROP_ALPHA).scaleX(1f).scaleY(1f).setDuration(320)
+                    .setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
+            out.animate().alpha(0f).setDuration(200).withEndAction(() -> out.setImageDrawable(null)).start();
         }
         heroBanner = in;
         heroBannerNext = out;
         heroBannerKey = key;
+    }
+
+    /** The card centred in the room above the dock, its shadow (Style.pad) around it; layout only when that moves. */
+    private void placeHeroCard(ImageView view, Bitmap bitmap) {
+        int pad = heroBanners.style().pad;
+        int cardH = bitmap.getHeight() - 2 * pad;
+        int top = heroRoomTop + Math.max(0, (heroRoomH - cardH) / 2) - pad;
+        int side = Math.max(0, heroInset - pad);
+        ViewGroup.MarginLayoutParams lp = (ViewGroup.MarginLayoutParams) view.getLayoutParams();
+        if (lp.topMargin == top && lp.leftMargin == side && lp.rightMargin == side) return;
+        lp.topMargin = top;
+        lp.leftMargin = side;
+        lp.rightMargin = side;
+        view.setLayoutParams(lp);
+    }
+
+    /** The card's look in this appearance: rounded like the tiles, a soft shadow, a rim that keeps its edge. */
+    private HeroBanner.Style heroCardStyle() {
+        return new HeroBanner.Style(20 * density, Math.round(32 * density), 22 * density, 9 * density,
+                getColor(R.color.hero_card_shadow), getColor(R.color.hero_card_fill), getColor(R.color.hero_card_rim));
     }
 
     /** Fades the banner out but keeps it, so coming back to the same app only fades it in again. */
@@ -2373,7 +2412,14 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             ambient.setBackground(glow);
         }
         // The default tint mode, SRC_IN, keeps the mask's alpha and takes the colour from the tint.
-        glow.setTint(0xFF000000 | color);
+        // Light appearance: the colour lifted halfway to white, a pastel wash rather than a stain on the pale background.
+        glow.setTint(0xFF000000 | (lightAppearance ? pastel(color) : color));
+    }
+
+    /** The colour halfway to white. */
+    private static int pastel(int color) {
+        int r = (((color >> 16) & 0xFF) + 255) / 2, g = (((color >> 8) & 0xFF) + 255) / 2, b = ((color & 0xFF) + 255) / 2;
+        return (r << 16) | (g << 8) | b;
     }
 
     private void transitionAmbient(int color) {

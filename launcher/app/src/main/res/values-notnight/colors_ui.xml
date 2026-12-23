@@ -13,6 +13,10 @@
     <color name="ui_text_faint">#99121821</color>
     <color name="ui_text_lunar">#80121821</color>
     <color name="ui_divider">#33121821</color>
+    <!-- The focused dock app's card above the dock (HeroBanner) -->
+    <color name="hero_card_shadow">#40101820</color>
+    <color name="hero_card_fill">#FFFFFFFF</color>
+    <color name="hero_card_rim">#1A121821</color>
     <!-- Top buttons (pill_bg, pill_text) -->
     <color name="pill_fill_top">#F2FFFFFF</color>
     <color name="pill_fill_bottom">#D9FFFFFF</color>
