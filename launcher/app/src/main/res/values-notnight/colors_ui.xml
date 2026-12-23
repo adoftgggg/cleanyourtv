@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Light appearance (Appearance): the same names as values/colors_ui.xml, dark ink on a pale background. -->
+<resources>
+    <!-- Home -->
+    <color name="home_background">#FFE8ECF1</color>
+    <color name="ui_text">#FF121821</color>
+    <color name="ui_text_strong">#F2121821</color>
+    <color name="ui_text_soft">#E6121821</color>
+    <color name="ui_text_dim">#B3121821</color>
+    <color name="ui_text_date">#A6121821</color>
+    <color name="ui_text_faint">#99121821</color>
+    <color name="ui_text_lunar">#80121821</color>
+    <color name="ui_divider">#33121821</color>
+    <!-- Top buttons (pill_bg, pill_text) -->
+    <color name="pill_fill_top">#F2FFFFFF</color>
+    <color name="pill_fill_bottom">#D9FFFFFF</color>
+    <color name="pill_stroke">#1F121821</color>
+    <color name="pill_focus">#FF121821</color>
+    <color name="pill_text_focus">#FFFFFFFF</color>
+    <color name="pill_text">#FF121821</color>
+    <!-- Launcher settings -->
+    <color name="settings_background">#FFF2F4F7</color>
+    <color name="settings_title">#FF121821</color>
+    <color name="settings_row">#FFFFFFFF</color>
+    <color name="settings_focus">#FF121821</color>
+    <color name="settings_focus_text">#FFFFFFFF</color>
+    <color name="settings_row_text">#FF121821</color>
+    <color name="settings_selected_fill">#261E8E4E</color>
+    <color name="settings_accent">#FF1E8E4E</color>
+    <color name="settings_label">#FF2A3440</color>
+    <color name="settings_hint">#FF5B6875</color>
+</resources>

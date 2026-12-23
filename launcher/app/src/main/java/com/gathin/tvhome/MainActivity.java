@@ -213,6 +213,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     private GameDay gameDay;
     /** The weather now above the date, for the city picked in launcher settings (HomeWeather). */
     private HomeWeather homeWeather;
+    /** The daily update check and its installer prompt over Home (AutoUpdate, Launcher settings). */
+    private AutoUpdate autoUpdate;
     private TextView weatherLine;
     private View raceBar;
     private LinearLayout racePager;
@@ -616,6 +618,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         gameDay = GameDay.create(this, cfg.gameDay, handler, this::updatePanel);
         weatherLine = findViewById(R.id.weatherLine);
         homeWeather = new HomeWeather(this, handler, this::updateWeatherLine);
+        autoUpdate = new AutoUpdate(this, handler);
         // The rotation runs on the clock that never jumps: setting the TV's time must not stall or stretch a turn.
         rotationStart = SystemClock.elapsedRealtime();
         showStats = cfg.showStats;
@@ -719,7 +722,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             public void onChildViewDetachedFromWindow(@NonNull View v) {
             }
         });
-        if (dockRow) grid.addItemDecoration(new DockDecoration(COLUMNS, density, cinematic, cfg.alwaysShowNames, cfg.dockOpacity, cfg.dockGlass, cfg.dockEvenPadding, cfg.dockBand,
+        if (dockRow) grid.addItemDecoration(new DockDecoration(COLUMNS, density, cinematic, cfg.alwaysShowNames, cfg.dockOpacity, cfg.dockGlass || Appearance.light(this), cfg.dockEvenPadding, cfg.dockBand,
                 singleRow, cfg.dockBandAll));
         if (cfg.fadeRows) TopFade.attach(grid, 48 * density);
         // Reduced motion: the tiles are simply there, with no entrance (reloadApps skips it there too).
@@ -1194,6 +1197,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         if (showStats) startStats();
         if (gameDay != null) gameDay.start();
         if (homeWeather != null) homeWeather.start();
+        if (autoUpdate != null) autoUpdate.onHomeShown();
         sky.update();
         wallpaperPlayer.start();
         handler.postDelayed(minuteTick, MINUTE_MS);
@@ -1383,6 +1387,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         stopStats();
         if (gameDay != null) gameDay.stop();
         if (homeWeather != null) homeWeather.stop();
+        if (autoUpdate != null) autoUpdate.onHomeHidden();
         handler.removeCallbacks(turnTick);
         if (lamp != null) lamp.stop();
         cancelPendingFocusScroll();
@@ -1468,6 +1473,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         cancelHoldOk();
         if (gameDay != null) gameDay.shutdown();
         if (homeWeather != null) homeWeather.shutdown();
+        if (autoUpdate != null) autoUpdate.shutdown();
         heroBanners.shutdown();
         unregisterReceiver(packageReceiver);
         if (openOnStartOnWake) unregisterReceiver(wakeReceiver);

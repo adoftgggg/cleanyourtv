@@ -74,22 +74,22 @@ public class ForkLogicTest {
     // ---- UpdateActivity -------------------------------------------------------------------------------------------
 
     @Test public void theReleaseVersionCodeIsReadWithOrWithoutSeparator() {
-        assertEquals(26, UpdateActivity.releaseVersionCode("versionCode: 26\n\nNotes"));
-        assertEquals(21, UpdateActivity.releaseVersionCode("VersionCode=21"));
-        assertEquals(21, UpdateActivity.releaseVersionCode("notes first\nversionCode 21"));
-        assertEquals(-1, UpdateActivity.releaseVersionCode("no number here"));
-        assertEquals(-1, UpdateActivity.releaseVersionCode("versionCodes: 5x"));
-        assertEquals(-1, UpdateActivity.releaseVersionCode(null));
-        assertEquals(-1, UpdateActivity.releaseVersionCode("versionCode: 99999999999999999999999"));
+        assertEquals(26, Ota.releaseVersionCode("versionCode: 26\n\nNotes"));
+        assertEquals(21, Ota.releaseVersionCode("VersionCode=21"));
+        assertEquals(21, Ota.releaseVersionCode("notes first\nversionCode 21"));
+        assertEquals(-1, Ota.releaseVersionCode("no number here"));
+        assertEquals(-1, Ota.releaseVersionCode("versionCodes: 5x"));
+        assertEquals(-1, Ota.releaseVersionCode(null));
+        assertEquals(-1, Ota.releaseVersionCode("versionCode: 99999999999999999999999"));
     }
 
     @Test public void theChecksumFileGivesALowerCaseHashOrNothing() {
         String hash = "6461708c76ad98a366bc9f036ac4598f8ad4a418d6d0f11be4910ed469f9703a";
-        assertEquals(hash, UpdateActivity.parseChecksum(hash + "  app-release.apk\r\n"));
-        assertEquals(hash, UpdateActivity.parseChecksum(hash.toUpperCase()));
-        assertNull(UpdateActivity.parseChecksum("not a hash  app-release.apk"));
-        assertNull(UpdateActivity.parseChecksum(hash.substring(1)));
-        assertNull(UpdateActivity.parseChecksum(null));
+        assertEquals(hash, Ota.parseChecksum(hash + "  app-release.apk\r\n"));
+        assertEquals(hash, Ota.parseChecksum(hash.toUpperCase()));
+        assertNull(Ota.parseChecksum("not a hash  app-release.apk"));
+        assertNull(Ota.parseChecksum(hash.substring(1)));
+        assertNull(Ota.parseChecksum(null));
     }
 
     // ---- HeroBanner -----------------------------------------------------------------------------------------------
@@ -107,5 +107,21 @@ public class ForkLogicTest {
     @Test public void noRoomNoBanner() {
         assertNull(HeroBanner.fit(0, 448, 320));
         assertNull(HeroBanner.fit(864, 0, 320));
+    }
+
+    // ---- AutoUpdate and Ota -----------------------------------------------------------------------------------------
+
+    @Test public void theAutomaticCheckRunsOnceADay() {
+        long now = 1_800_000_000_000L;
+        assertTrue(AutoUpdate.due(0, now));
+        assertFalse(AutoUpdate.due(now - 60 * MIN, now));
+        assertFalse(AutoUpdate.due(now - AutoUpdate.INTERVAL_MS + MIN, now));
+        assertTrue(AutoUpdate.due(now - AutoUpdate.INTERVAL_MS, now));
+        assertTrue(AutoUpdate.due(now + 60 * MIN, now));   // the clock went back: check rather than wait for it
+    }
+
+    @Test public void hexIsLowerCaseTwoDigitsPerByte() {
+        assertEquals("00ff10a5", Ota.toHex(new byte[] {0, (byte) 0xFF, 0x10, (byte) 0xA5}));
+        assertEquals("", Ota.toHex(new byte[0]));
     }
 }

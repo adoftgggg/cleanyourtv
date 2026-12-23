@@ -58,6 +58,12 @@
     <string name="settings_section_system">Système</string>
     <string name="night_mode_state">Mode nuit (plus sombre de 22 h à 7 h) : %1$s</string>
     <string name="weather_city_state">Météo au-dessus de la date : %1$s</string>
+    <string name="appearance_state">Apparence : %1$s</string>
+    <string name="appearance_dark">Sombre</string>
+    <string name="appearance_light">Clair</string>
+    <string name="auto_update_state">Mises à jour automatiques : %1$s</string>
+    <string name="auto_update_ready">CleanYourTV %1$s est prêt : confirmez l\'installation.</string>
+    <string name="auto_update_permission">CleanYourTV %1$s est prêt. Pour l\'installer, autorisez CleanYourTV à installer des applications dans Paramètres du lanceur, Mise à jour.</string>
     <string name="weather_search_title">Ville pour la météo</string>
     <string name="weather_search_hint">Tapez le nom d\'une ville</string>
     <string name="weather_search_none">Aucune ville trouvée pour « %1$s ».</string>

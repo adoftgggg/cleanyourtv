@@ -38,6 +38,8 @@ public final class LauncherSettingsActivity extends Activity {
     private TextView animationsChoice;
     private TextView advancedChoice;
     private TextView nightChoice;
+    private TextView appearanceChoice;
+    private TextView autoUpdateChoice;
     private TextView weatherChoice;
     private TextView followThemeChoice;
     private TextView openOnStartChoice;
@@ -157,6 +159,17 @@ public final class LauncherSettingsActivity extends Activity {
             changed();
             refresh();
         });
+        appearanceChoice = findViewById(R.id.appearanceChoice);
+        appearanceChoice.setOnClickListener(v -> {
+            Appearance.setLight(this, !Appearance.light(this));
+            changed();
+            recreate();   // these settings take the new colours at once; Home rebuilds when it comes back
+        });
+        autoUpdateChoice = findViewById(R.id.autoUpdateChoice);
+        autoUpdateChoice.setOnClickListener(v -> {
+            AutoUpdate.setEnabled(this, !AutoUpdate.enabled(this));
+            refresh();
+        });
         openOnStartChoice = findViewById(R.id.openOnStartChoice);
         if (config.openOnStartChoice) {
             openOnStartChoice.setVisibility(View.VISIBLE);
@@ -168,7 +181,7 @@ public final class LauncherSettingsActivity extends Activity {
             choices.edit().remove("columns").remove(Config.ROWS_BELOW_DOCK_KEY).remove("animations")
                     .remove("advanced_effects").remove(Config.WALLPAPER_CHOICE_KEY)
                     .remove(Config.DOCK_OPACITY_KEY).remove(Config.CLOCK_FORMAT_KEY).remove(OpenOnStart.KEY)
-                    .remove(MainActivity.NIGHT_MODE_KEY).commit();
+                    .remove(MainActivity.NIGHT_MODE_KEY).remove(Appearance.KEY).commit();
             Config current = Config.load(this);
             columns = current.columns;
             rowsBelowDock = current.rowsBelowDock;
@@ -331,6 +344,10 @@ public final class LauncherSettingsActivity extends Activity {
                         : getString(R.string.wallpaper_theme_default)));
         openOnStartChoice.setText(getString(R.string.open_on_start_state, openOnStartLabel()));
         nightChoice.setText(getString(R.string.night_mode_state, getString(nightMode() ? R.string.on : R.string.off)));
+        appearanceChoice.setText(getString(R.string.appearance_state,
+                getString(Appearance.light(this) ? R.string.appearance_light : R.string.appearance_dark)));
+        autoUpdateChoice.setText(getString(R.string.auto_update_state,
+                getString(AutoUpdate.enabled(this) ? R.string.on : R.string.off)));
         String city = HomeWeather.city(this);
         weatherChoice.setText(getString(R.string.weather_city_state, city.isEmpty() ? getString(R.string.off) : city));
         followThemeChoice.setSelected(!hasOnTvChoices());
@@ -407,7 +424,7 @@ public final class LauncherSettingsActivity extends Activity {
                 || choices.contains("animations") || choices.contains("advanced_effects")
                 || choices.contains(Config.WALLPAPER_CHOICE_KEY) || choices.contains(Config.DOCK_OPACITY_KEY)
                 || choices.contains(Config.CLOCK_FORMAT_KEY) || choices.contains(OpenOnStart.KEY)
-                || choices.contains(MainActivity.NIGHT_MODE_KEY);
+                || choices.contains(MainActivity.NIGHT_MODE_KEY) || choices.contains(Appearance.KEY);
     }
 
     private void open(Intent intent) {

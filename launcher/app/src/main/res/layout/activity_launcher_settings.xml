@@ -4,7 +4,7 @@
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#FF0E1217"
+    android:background="@color/settings_background"
     android:fillViewport="true">
 
     <LinearLayout
@@ -20,7 +20,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:text="@string/launcher_settings"
-            android:textColor="#FFFFFFFF"
+            android:textColor="@color/settings_title"
             android:textSize="38sp"
             android:textStyle="bold" />
 
@@ -115,6 +115,12 @@
             style="@style/SettingsRow"
             android:layout_marginTop="16dp" />
 
+        <!-- Light or dark (Appearance), for every launcher screen; dark by default. -->
+        <TextView
+            android:id="@+id/appearanceChoice"
+            style="@style/SettingsRow"
+            android:layout_marginTop="16dp" />
+
         <TextView
             style="@style/SettingsLabel"
             android:text="@string/dream_name" />
@@ -164,6 +170,12 @@
             style="@style/SettingsRow"
             android:layout_marginTop="16dp"
             android:text="@string/ota_update" />
+
+        <!-- Checks once a day while Home is on screen, downloads and verifies, then opens the installer (AutoUpdate). -->
+        <TextView
+            android:id="@+id/autoUpdateChoice"
+            style="@style/SettingsRow"
+            android:layout_marginTop="16dp" />
 
         <TextView
             android:id="@+id/tvSettingsChoice"
