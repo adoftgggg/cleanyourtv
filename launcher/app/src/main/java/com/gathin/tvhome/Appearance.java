@@ -25,6 +25,17 @@ final class Appearance {
                 .putString(KEY, light ? LIGHT : "dark").apply();
     }
 
+    /** Config's background_color when no theme sets one: plain black, which the light appearance replaces. */
+    static final int DEFAULT_BACKGROUND = 0xFF000000;
+
+    /**
+     * Home's background: a theme's background_color as it is; the default black becomes the appearance's own
+     * home_background (black in dark, pale in light), so light Home is not dark under its dark text.
+     */
+    static int background(Context ctx, int configured) {
+        return configured == DEFAULT_BACKGROUND ? ctx.getColor(R.color.home_background) : configured;
+    }
+
     /** The configuration's UI mode set to night (dark) or not night (light). */
     static void apply(Context ctx, Configuration c) {
         int night = light(ctx) ? Configuration.UI_MODE_NIGHT_NO : Configuration.UI_MODE_NIGHT_YES;
