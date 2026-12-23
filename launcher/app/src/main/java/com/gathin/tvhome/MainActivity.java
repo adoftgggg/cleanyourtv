@@ -164,10 +164,13 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     /** config.xml cinematic_white_focus: the cinematic shelf keeps the white highlight. */
     private boolean cinematicWhiteFocus;
     private ImageView heroArt;
-    /** The focused app's TV banner, large and faded behind the tiles on the right (heroBackdrop). */
+    /** The focused dock app's TV banner, faded behind the shelf on the right (heroBackdrop, HeroBanner). */
     private View heroBackdrop;
-    private ImageView heroBanner;
-    private String heroBannerKey;
+    /** The banner on screen and the one the next app fades in on; they swap on every change. */
+    private ImageView heroBanner, heroBannerNext;
+    /** The app whose banner is wanted (null: none), and the one heroBanner shows. */
+    private String heroBannerWanted, heroBannerKey;
+    private HeroBanner heroBanners;
     /** How strongly the backdrop banner shows: present, never louder than the tiles over it. */
     private static final float BACKDROP_ALPHA = 0.4f;
     /** config.xml cinematic_dots: false leaves the dock position dots out of the cinematic shelf. */
@@ -557,6 +560,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         heroArt = findViewById(R.id.heroArt);
         heroBackdrop = findViewById(R.id.heroBackdrop);
         heroBanner = findViewById(R.id.heroBanner);
+        heroBannerNext = findViewById(R.id.heroBannerNext);
+        heroBanners = new HeroBanner(this, handler, this::onHeroBanner);
         cinematic = cfg.cinematicHome;
         glowStyle = cfg.glowStyle;
         heroDotsShown = cfg.cinematicDots;
@@ -1313,9 +1318,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         final List<Cards.Card> none = Collections.emptyList();
         // An updated app may bring new artwork; the backdrop is cheap to make again.
         heroArtCache.clear();
-        bannerCache.evictAll();
+        dropHeroBanners(false);
         heroArtKey = null;
-        heroBannerKey = null;
         // One LEANBACK query for both the tiles and the card checks.
         final List<ResolveInfo> leanback = getPackageManager().queryIntentActivities(
                 new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LEANBACK_LAUNCHER), 0);
@@ -1422,9 +1426,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         grid.setAdapter(null);
         grid.getRecycledViewPool().clear();
         heroArtCache.clear();
-        bannerCache.evictAll();
+        dropHeroBanners(true);
         heroArtKey = null;
-        heroBannerKey = null;
         wallpaperPlayer.releaseForMemoryPressure();
         tileRefresh.invalidate();
     }
@@ -1465,6 +1468,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         cancelHoldOk();
         if (gameDay != null) gameDay.shutdown();
         if (homeWeather != null) homeWeather.shutdown();
+        heroBanners.shutdown();
         unregisterReceiver(packageReceiver);
         if (openOnStartOnWake) unregisterReceiver(wakeReceiver);
         if (waitingForStorage) {
@@ -2017,7 +2021,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         float y = dockTopInRoot - 14 * density - 26 * density - hero.getHeight();
         boolean changed = !label.contentEquals(heroName.getText());
         if (cinematic && heroArtAlpha > 0f) showHeroArt(position);
-        showHeroBanner(position);
+        showHeroBanner(position, dockTopInRoot);
 
         if (!animations || reducedMotion) {
             // Snap the shelf instead of sliding and fading it: each of those frames repaints the
@@ -2161,83 +2165,94 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     }
 
     /**
-     * Shows the focused app's TV banner behind the tiles, on every row; an app with only an icon clears it.
-     * A new app fades the old banner out and the new one in, the way the shelf's name changes.
+     * Shows the focused dock app's TV banner in the room between the top buttons and the dock; an app with only an
+     * icon clears it. Grid rows show none: the dock slides up over that room. The first time an app is focused its
+     * banner is made in the background (HeroBanner), and the other dock apps' with it, so the next focus has it ready.
      */
-    private void showHeroBanner(int position) {
+    private void showHeroBanner(int position, float dockTopInRoot) {
+        if (heroBanner == null) return;   // a layout without the backdrop (layout-iw)
         String key = adapter.keyAt(position);
-        Drawable banner = adapter.bannerAt(position);
-        if (key == null || banner == null) {
+        ComponentName component = adapter.bannerComponentAt(position);
+        if (key == null || component == null) {
+            fadeOutHeroBanner();
+            return;
+        }
+        int top = ((ViewGroup.MarginLayoutParams) heroBanner.getLayoutParams()).topMargin;
+        int screenW = root.getWidth() > 0 ? root.getWidth() : getResources().getDisplayMetrics().widthPixels;
+        heroBanners.setRoom(Math.round(screenW * 0.45f), Math.round(dockTopInRoot) - top);
+        heroBannerWanted = key;
+        heroBanners.request(key, component);
+        for (int i = 0, n = Math.min(COLUMNS, adapter.appCount()); i < n; i++) {
+            if (i != position) heroBanners.request(adapter.keyAt(i), adapter.bannerComponentAt(i));
+        }
+    }
+
+    /** HeroBanner has this app's banner: if it is still the one wanted, fade it in over the one on screen. */
+    private void onHeroBanner(String key, Bitmap bitmap) {
+        if (isDestroyed() || heroBanner == null || !key.equals(heroBannerWanted)) return;
+        if (bitmap == null) {
+            fadeOutHeroBanner();
+            return;
+        }
+        boolean animate = animations && !reducedMotion;
+        heroBackdrop.setVisibility(View.VISIBLE);
+        heroBanner.animate().cancel();
+        if (key.equals(heroBannerKey)) {   // back to the same app: no swap, only bring it back
+            if (!animate) heroBanner.setAlpha(BACKDROP_ALPHA);
+            else if (heroBanner.getAlpha() < BACKDROP_ALPHA) heroBanner.animate().alpha(BACKDROP_ALPHA).setDuration(300).start();
+            return;
+        }
+        heroBannerNext.animate().cancel();
+        final ImageView in = heroBannerNext, out = heroBanner;
+        in.setImageBitmap(bitmap);
+        if (!animate) {
+            in.setAlpha(BACKDROP_ALPHA);
+            out.setAlpha(0f);
+            out.setImageDrawable(null);
+        } else {
+            // A crossfade: never a gap with no banner, and each view fades alone, without an offscreen layer.
+            in.animate().alpha(BACKDROP_ALPHA).setDuration(360).start();
+            out.animate().alpha(0f).setDuration(240).withEndAction(() -> out.setImageDrawable(null)).start();
+        }
+        heroBanner = in;
+        heroBannerNext = out;
+        heroBannerKey = key;
+    }
+
+    /** Fades the banner out but keeps it, so coming back to the same app only fades it in again. */
+    private void fadeOutHeroBanner() {
+        heroBannerWanted = null;
+        if (heroBanner == null || heroBackdrop.getVisibility() != View.VISIBLE) return;
+        if (!animations || reducedMotion) {
             hideHeroBanner();
             return;
         }
-        heroBackdrop.setVisibility(View.VISIBLE);
-        if (key.equals(heroBannerKey)) {
-            if (heroBackdrop.getAlpha() < BACKDROP_ALPHA) {
-                heroBackdrop.animate().cancel();
-                heroBackdrop.animate().alpha(BACKDROP_ALPHA).setDuration(300).start();
-            }
-            return;
-        }
-        heroBannerKey = key;
-        Bitmap faded = bannerCache.get(key);
-        if (faded == null) {
-            faded = fadedBanner(banner);
-            if (faded == null) {
-                hideHeroBanner();
-                return;
-            }
-            bannerCache.put(key, faded);
-        }
-        final Bitmap copy = faded;
-        heroBackdrop.animate().cancel();
-        if (!animations || reducedMotion || heroBackdrop.getAlpha() == 0f) {
-            heroBanner.setImageBitmap(copy);
-            if (!animations || reducedMotion) heroBackdrop.setAlpha(BACKDROP_ALPHA);
-            else heroBackdrop.animate().alpha(BACKDROP_ALPHA).setDuration(360).start();
-            return;
-        }
-        heroBackdrop.animate().alpha(0f).setDuration(120).withEndAction(() -> {
-            heroBanner.setImageBitmap(copy);
-            heroBackdrop.animate().alpha(BACKDROP_ALPHA).setDuration(360).start();
+        heroBannerNext.animate().cancel();
+        heroBannerNext.setAlpha(0f);
+        heroBanner.animate().cancel();
+        heroBanner.animate().alpha(0f).setDuration(200).withEndAction(() -> {
+            if (heroBannerWanted == null) heroBackdrop.setVisibility(View.GONE);
         }).start();
     }
 
-    /** The last few faded banners, about 2 MB each at 1080p: moving back and forth along the dock redraws none. */
-    private final android.util.LruCache<String, Bitmap> bannerCache = new android.util.LruCache<>(4);
-
-    /**
-     * The banner drawn once into a bitmap 45% of the screen wide (16:9), under the top buttons, at little more than the size apps ship it,
-     * so it stays sharp instead of being stretched over the whole screen. Its left quarter, top quarter and bottom half fade to
-     * transparent inside the bitmap, so no edge shows over the backdrop. Null when the screen has no size yet.
-     */
-    private Bitmap fadedBanner(Drawable banner) {
-        int screenW = root.getWidth() > 0 ? root.getWidth() : getResources().getDisplayMetrics().widthPixels;
-        int w = Math.round(screenW * 0.45f), h = Math.round(w * 9 / 16f);
-        if (w <= 0 || h <= 0) return null;
-        Drawable d = banner.getConstantState() != null ? banner.getConstantState().newDrawable(getResources()).mutate() : banner;
-        if (d instanceof BitmapDrawable) ((BitmapDrawable) d).setFilterBitmap(true);
-        Bitmap out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
-        Canvas c = new Canvas(out);
-        d.setBounds(0, 0, w, h);
-        d.draw(c);
-        Paint mask = new Paint(Paint.ANTI_ALIAS_FLAG);
-        mask.setXfermode(new android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_IN));
-        mask.setShader(new LinearGradient(0, 0, w * 0.25f, 0, 0x00000000, 0xFF000000, Shader.TileMode.CLAMP));
-        c.drawRect(0, 0, w, h, mask);
-        // Top, middle, bottom: faded in over the top quarter, solid in the middle, faded out over the bottom half.
-        mask.setShader(new LinearGradient(0, 0, 0, h, new int[] {0x00000000, 0xFF000000, 0xFF000000, 0x00000000},
-                new float[] {0f, 0.25f, 0.5f, 1f}, Shader.TileMode.CLAMP));
-        c.drawRect(0, 0, w, h, mask);
-        return out;
+    private void hideHeroBanner() {
+        heroBannerWanted = null;
+        if (heroBanner == null) return;
+        heroBanner.animate().cancel();
+        heroBannerNext.animate().cancel();
+        heroBanner.setAlpha(0f);
+        heroBannerNext.setAlpha(0f);
+        heroBackdrop.setVisibility(View.GONE);
     }
 
-    private void hideHeroBanner() {
-        if (heroBackdrop == null) return;
-        heroBackdrop.animate().cancel();
-        heroBackdrop.setAlpha(0f);
-        heroBackdrop.setVisibility(View.GONE);
+    /** Drops every banner (apps changed, or memory is short); releaseImages also lets go of the one on screen. */
+    private void dropHeroBanners(boolean releaseImages) {
+        heroBanners.clear();
         heroBannerKey = null;
+        if (!releaseImages || heroBanner == null) return;
+        hideHeroBanner();
+        heroBanner.setImageDrawable(null);
+        heroBannerNext.setImageDrawable(null);
     }
 
     /** The weather add-on answered: show its line above the date, or hide the line when it has nothing recent. */
@@ -2386,7 +2401,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         hero.animate().cancel();
         ambient.animate().cancel();
         hero.setAlpha(0f);
-        showHeroBanner(position);
+        fadeOutHeroBanner();
         // Cinematic shelf: the backdrop follows the focused app on every row, not only the dock.
         if (cinematic && heroArtAlpha > 0f) {
             showHeroArt(position);
@@ -2424,7 +2439,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         ambient.animate().cancel();
         heroArt.animate().cancel();
         heroShown = false;
-        hideHeroBanner();
+        fadeOutHeroBanner();
         if (animations && !reducedMotion) {
             hero.animate().alpha(0f).setDuration(160).start();
             if (ambientGlow) ambient.animate().alpha(0f).setDuration(300).start();

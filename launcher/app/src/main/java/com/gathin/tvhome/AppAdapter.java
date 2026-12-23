@@ -83,9 +83,6 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
         int ambient;
         /** uniform_tiles card fill, top and bottom colour; null until sampled from the icon. */
         int[] backdrop;
-        /** The TV banner for Home's backdrop, loaded on first focus when the tile itself shows the icon. */
-        Drawable heroBanner;
-        boolean heroBannerLoaded;
 
         Entry(String label, ComponentName component, Drawable banner, Drawable icon) {
             this(APP, label, component, banner, icon, null, 0);
@@ -685,30 +682,11 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
         return e.banner != null ? e.banner : e.icon;
     }
 
-    /**
-     * The app's own TV banner, or null when it only has an icon. With uniform_tiles the tiles never load banners,
-     * so this one is loaded the first time the app is focused, and kept for the next time.
-     */
-    Drawable bannerAt(int position) {
+    /** The app behind a tile, for Home's backdrop banner (HeroBanner); null for anything that is not an app. */
+    ComponentName bannerComponentAt(int position) {
         if (position < 0 || position >= items.size()) return null;
         Entry e = items.get(position);
-        if (e.banner != null) return e.banner;
-        if (e.kind != Entry.APP) return null;
-        if (!e.heroBannerLoaded) {
-            e.heroBannerLoaded = true;
-            PackageManager pm = ctx.getPackageManager();
-            try {
-                // The sharpest artwork the app ships: the backdrop draws it far larger than a tile does.
-                android.content.pm.ActivityInfo info = pm.getActivityInfo(e.component, 0);
-                int id = info.banner != 0 ? info.banner : info.applicationInfo.banner;
-                if (id != 0) {
-                    e.heroBanner = pm.getResourcesForApplication(info.applicationInfo)
-                            .getDrawableForDensity(id, DisplayMetrics.DENSITY_XXXHIGH, null);
-                }
-            } catch (PackageManager.NameNotFoundException | android.content.res.Resources.NotFoundException ignored) {
-            }
-        }
-        return e.heroBanner;
+        return e.kind == Entry.APP ? e.component : null;
     }
 
     float focusScale() {
