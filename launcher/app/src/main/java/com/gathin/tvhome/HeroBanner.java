@@ -131,10 +131,9 @@ final class HeroBanner {
         if (d == null) return null;
         int nativeW = d instanceof BitmapDrawable && ((BitmapDrawable) d).getBitmap() != null
                 ? ((BitmapDrawable) d).getBitmap().getWidth() : d.getIntrinsicWidth();
-        int w = Math.min(roomW, Math.round(roomH * 16 / 9f));
-        if (nativeW > 0) w = Math.min(w, Math.round(nativeW * MAX_UPSCALE));
-        int h = Math.round(w * 9 / 16f);
-        if (w <= 0 || h <= 0) return null;
+        int[] size = fit(roomW, roomH, nativeW);
+        if (size == null) return null;
+        int w = size[0], h = size[1];
         if (d instanceof BitmapDrawable) ((BitmapDrawable) d).setFilterBitmap(true);
         Bitmap out;
         try {
@@ -155,6 +154,17 @@ final class HeroBanner {
         c.drawRect(0, 0, w, h, mask);
         out.prepareToDraw();   // starts the GPU upload now, not on the frame that first shows it
         return out;
+    }
+
+    /**
+     * The banner's size in pixels, {width, height}: the largest 16:9 box inside the room, never wider than MAX_UPSCALE
+     * times the artwork (nativeW 0 or less: size unknown, no cap). Null when the room has no space.
+     */
+    static int[] fit(int roomW, int roomH, int nativeW) {
+        int w = Math.min(roomW, Math.round(roomH * 16 / 9f));
+        if (nativeW > 0) w = Math.min(w, Math.round(nativeW * MAX_UPSCALE));
+        int h = Math.round(w * 9 / 16f);
+        return w > 0 && h > 0 ? new int[] {w, h} : null;
     }
 
     /** The banner as the app ships it for the densest screens; null when it has none. */
