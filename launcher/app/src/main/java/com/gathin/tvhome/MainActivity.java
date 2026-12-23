@@ -2259,8 +2259,9 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     private void updateWeatherLine() {
         if (weatherLine == null || homeWeather == null) return;
         String text = homeWeather.line();
-        weatherLine.setText(text);
-        weatherLine.setVisibility(text.isEmpty() ? View.GONE : View.VISIBLE);
+        if (!text.contentEquals(weatherLine.getText())) weatherLine.setText(text);   // same text: no relayout
+        int visibility = text.isEmpty() ? View.GONE : View.VISIBLE;
+        if (weatherLine.getVisibility() != visibility) weatherLine.setVisibility(visibility);
     }
 
     private void fadeHeroArt(int ms) {
@@ -2977,6 +2978,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
 
     private void updateGreeting() {
         updateNightShade();
+        // Each minute, not only when a reading comes in: offline for hours, the last reading must still go away.
+        updateWeatherLine();
         int hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY);
         int res;
         // Locale-specific day parts (app language on Android 13+).
