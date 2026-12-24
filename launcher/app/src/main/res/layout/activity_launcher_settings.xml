@@ -1,186 +1,126 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Launcher settings, read from the sofa: three titled sections, large rows, and a white focus pill
-     (settings_choice_bg) that is the brightest thing on screen. -->
-<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+<!-- Launcher settings, read from the sofa: on the left the title and what the focused row does, on the right the rows,
+     each a name with its current value at the far end, in titled groups. The focus is a solid pill (settings_choice_bg),
+     the brightest thing on screen. Rows are filled in by LauncherSettingsActivity.row(). -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@color/settings_background"
-    android:fillViewport="true">
+    android:orientation="horizontal">
 
     <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_weight="0.36"
+        android:background="@color/settings_panel"
         android:orientation="vertical"
-        android:paddingStart="96dp"
-        android:paddingEnd="96dp"
-        android:paddingTop="44dp"
-        android:paddingBottom="56dp">
+        android:paddingStart="64dp"
+        android:paddingTop="64dp"
+        android:paddingEnd="40dp">
 
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:text="@string/launcher_settings"
             android:textColor="@color/settings_title"
-            android:textSize="38sp"
+            android:textSize="34sp"
             android:textStyle="bold" />
 
-        <!-- Layout -->
         <TextView
-            style="@style/SettingsSection"
+            android:id="@+id/settingsVersion"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:textColor="@color/settings_hint"
+            android:textSize="16sp" />
+
+        <View
+            android:layout_width="44dp"
+            android:layout_height="4dp"
             android:layout_marginTop="28dp"
-            android:text="@string/settings_section_layout" />
+            android:background="@drawable/settings_accent_bar" />
 
         <TextView
-            android:id="@+id/reorderChoice"
-            style="@style/SettingsRow"
-            android:layout_marginBottom="4dp"
-            android:text="@string/reorder"
-            android:visibility="gone" />
-
-        <TextView
-            style="@style/SettingsLabel"
-            android:text="@string/columns_label" />
-
-        <LinearLayout
+            android:id="@+id/helpTitle"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="horizontal">
-
-            <TextView android:id="@+id/columns4" style="@style/SettingsColumnChoice" android:text="4" />
-            <TextView android:id="@+id/columns5" style="@style/SettingsColumnChoice" android:text="5" />
-            <TextView android:id="@+id/columns6" style="@style/SettingsColumnChoice" android:text="6" />
-            <TextView android:id="@+id/columns7" style="@style/SettingsColumnChoice" android:text="7" />
-        </LinearLayout>
+            android:layout_marginTop="28dp"
+            android:textColor="@color/settings_label"
+            android:textSize="24sp"
+            android:textStyle="bold" />
 
         <TextView
-            style="@style/SettingsLabel"
-            android:text="@string/rows_below_dock_label" />
-
-        <LinearLayout
+            android:id="@+id/helpText"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="horizontal">
-
-            <TextView android:id="@+id/rows0" style="@style/SettingsColumnChoice" android:text="0" />
-            <TextView android:id="@+id/rows1" style="@style/SettingsColumnChoice" android:text="1" />
-            <TextView android:id="@+id/rows2" style="@style/SettingsColumnChoice" android:text="2" />
-            <TextView android:id="@+id/rows3" style="@style/SettingsColumnChoice" android:text="3" />
-        </LinearLayout>
-
-        <TextView
-            style="@style/SettingsLabel"
-            android:text="@string/dock_opacity_label" />
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal">
-
-            <TextView android:id="@+id/dock100" style="@style/SettingsColumnChoice" android:text="100%" />
-            <TextView android:id="@+id/dock70" style="@style/SettingsColumnChoice" android:text="70%" />
-            <TextView android:id="@+id/dock50" style="@style/SettingsColumnChoice" android:text="50%" />
-            <TextView android:id="@+id/dock30" style="@style/SettingsColumnChoice" android:text="30%" />
-        </LinearLayout>
-
-        <!-- Appearance -->
-        <TextView
-            style="@style/SettingsSection"
-            android:text="@string/settings_section_look" />
-
-        <TextView
-            android:id="@+id/weatherChoice"
-            style="@style/SettingsRow"
-            android:layout_marginBottom="12dp" />
-
-        <TextView
-            android:id="@+id/wallpaperChoice"
-            style="@style/SettingsRow" />
-
-        <TextView
-            android:id="@+id/animationsChoice"
-            style="@style/SettingsRow"
-            android:layout_marginTop="12dp" />
-
-        <TextView
-            android:id="@+id/advancedChoice"
-            style="@style/SettingsRow"
-            android:layout_marginTop="12dp" />
-
-        <TextView
-            style="@style/SettingsHint"
-            android:text="@string/advanced_effects_warning" />
-
-        <TextView
-            android:id="@+id/nightChoice"
-            style="@style/SettingsRow"
-            android:layout_marginTop="16dp" />
-
-        <!-- Light or dark (Appearance), for every launcher screen; dark by default. -->
-        <TextView
-            android:id="@+id/appearanceChoice"
-            style="@style/SettingsRow"
-            android:layout_marginTop="16dp" />
-
-        <TextView
-            style="@style/SettingsLabel"
-            android:text="@string/dream_name" />
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal">
-
-            <TextView android:id="@+id/clockSystem" style="@style/SettingsColumnChoice" android:text="@string/clock_format_system" />
-            <TextView android:id="@+id/clock12" style="@style/SettingsColumnChoice" android:text="@string/clock_format_12" />
-            <TextView android:id="@+id/clock24" style="@style/SettingsColumnChoice" android:text="@string/clock_format_24" />
-        </LinearLayout>
-
-        <TextView
-            android:id="@+id/followThemeChoice"
-            style="@style/SettingsRow"
-            android:layout_marginTop="24dp"
-            android:text="@string/follow_theme" />
-
-        <TextView
-            style="@style/SettingsHint"
-            android:text="@string/follow_theme_hint" />
-
-        <!-- System -->
-        <TextView
-            style="@style/SettingsSection"
-            android:text="@string/settings_section_system" />
-
-        <TextView
-            android:id="@+id/openOnStartChoice"
-            style="@style/SettingsRow"
-            android:layout_marginBottom="12dp"
-            android:visibility="gone" />
-
-        <TextView
-            android:id="@+id/defaultHomeChoice"
-            style="@style/SettingsRow"
-            android:text="@string/home_settings" />
-
-        <TextView
-            style="@style/SettingsHint"
-            android:text="@string/home_settings_help" />
-
-        <TextView
-            android:id="@+id/updateChoice"
-            style="@style/SettingsRow"
-            android:layout_marginTop="16dp"
-            android:text="@string/ota_update" />
-
-        <!-- Checks once a day while Home is on screen, downloads and verifies, then opens the installer (AutoUpdate). -->
-        <TextView
-            android:id="@+id/autoUpdateChoice"
-            style="@style/SettingsRow"
-            android:layout_marginTop="16dp" />
-
-        <TextView
-            android:id="@+id/tvSettingsChoice"
-            style="@style/SettingsRow"
             android:layout_marginTop="12dp"
-            android:text="@string/tv_settings" />
+            android:lineSpacingMultiplier="1.25"
+            android:textColor="@color/settings_hint"
+            android:textSize="18sp" />
     </LinearLayout>
-</ScrollView>
+
+    <ScrollView
+        android:id="@+id/settingsScroll"
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_weight="0.64"
+        android:clipToPadding="false"
+        android:fadingEdgeLength="48dp"
+        android:requiresFadingEdge="vertical"
+        android:scrollbars="none">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingStart="48dp"
+            android:paddingTop="44dp"
+            android:paddingEnd="72dp"
+            android:paddingBottom="64dp">
+
+            <!-- Home -->
+            <TextView
+                style="@style/SettingsSection"
+                android:layout_marginTop="12dp"
+                android:text="@string/settings_section_home" />
+
+            <include android:id="@+id/reorderChoice" layout="@layout/settings_row" android:visibility="gone" />
+            <include android:id="@+id/weatherChoice" layout="@layout/settings_row" />
+            <include android:id="@+id/appearanceChoice" layout="@layout/settings_row" />
+            <include android:id="@+id/nightChoice" layout="@layout/settings_row" />
+
+            <!-- Clock -->
+            <TextView
+                style="@style/SettingsSection"
+                android:text="@string/clock_format_title" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal">
+
+                <TextView android:id="@+id/clockSystem" style="@style/SettingsColumnChoice" android:text="@string/clock_format_system" />
+                <TextView android:id="@+id/clock12" style="@style/SettingsColumnChoice" android:text="@string/clock_format_12" />
+                <TextView android:id="@+id/clock24" style="@style/SettingsColumnChoice" android:text="@string/clock_format_24" />
+            </LinearLayout>
+
+            <!-- Updates -->
+            <TextView
+                style="@style/SettingsSection"
+                android:text="@string/settings_section_updates" />
+
+            <include android:id="@+id/autoUpdateChoice" layout="@layout/settings_row" />
+            <include android:id="@+id/updateChoice" layout="@layout/settings_row" />
+
+            <!-- System -->
+            <TextView
+                style="@style/SettingsSection"
+                android:text="@string/settings_section_system" />
+
+            <include android:id="@+id/openOnStartChoice" layout="@layout/settings_row" android:visibility="gone" />
+            <include android:id="@+id/defaultHomeChoice" layout="@layout/settings_row" />
+            <include android:id="@+id/tvSettingsChoice" layout="@layout/settings_row" />
+            <include android:id="@+id/followThemeChoice" layout="@layout/settings_row" />
+        </LinearLayout>
+    </ScrollView>
+</LinearLayout>

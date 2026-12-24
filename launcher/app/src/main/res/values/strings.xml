@@ -187,5 +187,26 @@
     <string name="clock_format_system">System</string>
     <string name="clock_format_12">12-hour</string>
     <string name="clock_format_24">24-hour</string>
-    <string name="ota_update">Mise à jour</string>
+    <string name="ota_update">Check for updates</string>
+    <string name="settings_section_home">Home</string>
+    <string name="settings_section_updates">Updates</string>
+    <string name="clock_format_title">Clock</string>
+    <string name="settings_version">CleanYourTV %1$s</string>
+    <string name="weather_title">Weather</string>
+    <string name="weather_help">Shows the weather above the date on Home. Type your city and pick it from the list; only its name, then its position, leave the TV.</string>
+    <string name="appearance_auto">Auto</string>
+    <string name="appearance_auto_light_until">Auto · light until %1$s</string>
+    <string name="appearance_auto_dark_until">Auto · dark until %1$s</string>
+    <string name="appearance_help">Dark, light, or auto: light from sunrise to sunset, computed for the weather city. Home changes by itself when the sun rises or sets.</string>
+    <string name="night_mode_title">Night mode</string>
+    <string name="night_mode_help">Dims Home little by little from 10 pm to 7 am.</string>
+    <string name="clock_format_help">How the clocks on Home and the screensaver show the time.</string>
+    <string name="auto_update_title">Automatic updates</string>
+    <string name="auto_update_help">Once a day, while Home is on screen, checks for a new version, downloads and verifies it, then opens the installer: press Install.</string>
+    <string name="ota_update_help">Look for a new version now and install it.</string>
+    <string name="tv_settings_help">The TV\'s own settings: network, picture, sound, inputs.</string>
+    <string name="settings_reset">Reset my choices</string>
+    <string name="settings_reset_help">Go back to the theme\'s appearance, night mode and clock. The weather city and the order of the apps stay.</string>
+    <string name="settings_reset_none">Nothing to reset</string>
+    <string name="open_on_start_help">An app that opens by itself when the TV starts.</string>
 </resources>

@@ -88,6 +88,13 @@ final class HomeWeather {
         return ctx.getSharedPreferences(Config.SETTINGS_NAME, Context.MODE_PRIVATE).getString(CITY_KEY, "");
     }
 
+    /** The picked city's {latitude, longitude}, or null when none is set. */
+    static double[] place(Context ctx) {
+        SharedPreferences s = ctx.getSharedPreferences(Config.SETTINGS_NAME, Context.MODE_PRIVATE);
+        if (s.getString(CITY_KEY, "").isEmpty() || !s.contains(LAT_KEY) || !s.contains(LON_KEY)) return null;
+        return new double[] {Double.longBitsToDouble(s.getLong(LAT_KEY, 0)), Double.longBitsToDouble(s.getLong(LON_KEY, 0))};
+    }
+
     /** Saves the picked city; the next Home refresh fetches its weather. */
     static void setCity(Context ctx, Place p) {
         ctx.getSharedPreferences(Config.SETTINGS_NAME, Context.MODE_PRIVATE).edit().putString(CITY_KEY, p.name)

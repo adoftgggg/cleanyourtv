@@ -40,6 +40,9 @@ def locale_files(res=RES):
     """{file name: [locale folder, ...]} for every file a values-* folder adds beside strings.xml."""
     found = {}
     for folder in sorted(res.glob("values-*")):
+        # values-night and values-notnight are the dark and light appearances, not languages.
+        if folder.name in ("values-night", "values-notnight"):
+            continue
         for path in sorted(folder.glob("*.xml")):
             if path.name != "strings.xml":
                 found.setdefault(path.name, []).append(folder.name)

@@ -171,6 +171,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     /** The app whose banner is wanted (null: none), and the one heroBanner shows. */
     private String heroBannerWanted, heroBannerKey;
     private HeroBanner heroBanners;
+    /** The card's light sweep and slow drift (HeroMotion). */
+    private HeroMotion heroMotion;
     /** The card shows whole: sharp artwork, not a watermark. */
     private static final float BACKDROP_ALPHA = 1f;
     /** Where the card may sit, set by showHeroBanner: the room's top and height, and the side margin. */
@@ -234,6 +236,9 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     private boolean shamsi;
     /** greeting_name: said after the greeting, which is shown in capitals. */
     private String greetingName = "";
+    /** Whether the two names of greeting_name ("A & B") are said the other way round this time. */
+    private boolean namesSwapped;
+    private final java.util.Random nameOrder = new java.util.Random();
     /** Optional time-of-day backdrop (config.xml, sky_intensity); 0 keeps it hidden. */
     private SkyView sky;
     private String vpnApp;
@@ -468,6 +473,11 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     private final Runnable minuteTick = new Runnable() {
         @Override
         public void run() {
+            // Auto appearance: the sun rose or set while Home is on screen.
+            if (Appearance.light(MainActivity.this) != lightAppearance) {
+                recreate();
+                return;
+            }
             updateGreeting();
             updatePanel();
             // The pill follows the network callbacks and each return to Home; only the festive light follows the
@@ -567,8 +577,11 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         heroBackdrop = findViewById(R.id.heroBackdrop);
         heroBanner = findViewById(R.id.heroBanner);
         heroBannerNext = findViewById(R.id.heroBannerNext);
-        lightAppearance = Appearance.light(this);
+        // What this activity's resources were built with (LauncherLocale.wrap): auto's day or night, at that moment.
+        lightAppearance = (getResources().getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
+                == android.content.res.Configuration.UI_MODE_NIGHT_NO;
         heroBanners = new HeroBanner(this, handler, this::onHeroBanner, heroCardStyle());
+        heroMotion = new HeroMotion(density);
         cinematic = cfg.cinematicHome;
         glowStyle = cfg.glowStyle;
         heroDotsShown = cfg.cinematicDots;
@@ -727,7 +740,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             public void onChildViewDetachedFromWindow(@NonNull View v) {
             }
         });
-        if (dockRow) grid.addItemDecoration(new DockDecoration(COLUMNS, density, cinematic, cfg.alwaysShowNames, cfg.dockOpacity, cfg.dockGlass || Appearance.light(this), cfg.dockEvenPadding, cfg.dockBand,
+        if (dockRow) grid.addItemDecoration(new DockDecoration(COLUMNS, density, cinematic, cfg.alwaysShowNames, cfg.dockOpacity, cfg.dockGlass || lightAppearance, cfg.dockEvenPadding, cfg.dockBand,
                 singleRow, cfg.dockBandAll));
         if (cfg.fadeRows) TopFade.attach(grid, 48 * density);
         // Reduced motion: the tiles are simply there, with no entrance (reloadApps skips it there too).
@@ -1159,6 +1172,13 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             recreate();
             return;
         }
+        // Auto appearance: the sun rose or set while Home was in the background.
+        if (Appearance.light(this) != lightAppearance) {
+            recreate();
+            return;
+        }
+        // "Olivier & Eugénie" one time, "Eugénie & Olivier" another: drawn on each return to Home.
+        namesSwapped = nameOrder.nextBoolean();
         // Something changed in Launcher settings: rebuild with it, however the settings were left. Only Back
         // delivered their RESULT_OK; Home (the remote's button) clears them off this task and the result comes
         // back cancelled, so a new wallpaper or layout waited for the next process start.
@@ -1386,6 +1406,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         hero.animate().cancel();
         ambient.animate().cancel();
         heroArt.animate().cancel();
+        if (heroMotion != null) heroMotion.pause();
         handler.removeCallbacks(minuteTick);
         handler.removeCallbacks(openWhenOnline);
         startPending = null;   // leaving Home before the network came back: the boot's app stays closed
@@ -1480,6 +1501,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         if (homeWeather != null) homeWeather.shutdown();
         if (autoUpdate != null) autoUpdate.shutdown();
         heroBanners.shutdown();
+        if (heroMotion != null) heroMotion.cancel();
         unregisterReceiver(packageReceiver);
         if (openOnStartOnWake) unregisterReceiver(wakeReceiver);
         if (waitingForStorage) {
@@ -2229,15 +2251,22 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             in.setAlpha(BACKDROP_ALPHA);
             in.setScaleX(1f);
             in.setScaleY(1f);
+            in.setTranslationY(0f);
             out.setAlpha(0f);
             out.setImageDrawable(null);
         } else {
             // A crossfade with the new card settling from 96%: never a gap, each view fades alone, no offscreen layer.
             in.setScaleX(0.96f);
             in.setScaleY(0.96f);
+            in.setTranslationY(0f);
             in.animate().alpha(BACKDROP_ALPHA).scaleX(1f).scaleY(1f).setDuration(320)
-                    .setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
-            out.animate().alpha(0f).setDuration(200).withEndAction(() -> out.setImageDrawable(null)).start();
+                    .setInterpolator(new android.view.animation.DecelerateInterpolator())
+                    .withEndAction(() -> { if (in == heroBanner && heroMotion != null) heroMotion.drift(in); }).start();
+            out.animate().alpha(0f).setDuration(200).withEndAction(() -> {
+                out.setImageDrawable(null);
+                out.setForeground(null);
+            }).start();
+            if (heroMotion != null) heroMotion.shine(in, heroBanners.style().pad, heroBanners.style().radius, 260);
         }
         heroBanner = in;
         heroBannerNext = out;
@@ -2267,6 +2296,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     /** Fades the banner out but keeps it, so coming back to the same app only fades it in again. */
     private void fadeOutHeroBanner() {
         heroBannerWanted = null;
+        if (heroMotion != null) heroMotion.pause();
         if (heroBanner == null || heroBackdrop.getVisibility() != View.VISIBLE) return;
         if (!animations || reducedMotion) {
             hideHeroBanner();
@@ -2282,6 +2312,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
 
     private void hideHeroBanner() {
         heroBannerWanted = null;
+        if (heroMotion != null) heroMotion.pause();
         if (heroBanner == null) return;
         heroBanner.animate().cancel();
         heroBannerNext.animate().cancel();
@@ -3071,7 +3102,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             greeting.setTextColor(liftTowardsWhite(festival.accentColor(), 0.25f));
         } else {
             greeting.setText(greetingName.isEmpty() ? getString(res)
-                    : getString(R.string.greeting_with_name, getString(res), greetingName));
+                    : getString(R.string.greeting_with_name, getString(res), GreetingNames.order(greetingName, namesSwapped)));
             greeting.setTextColor(greetingColor);
         }
         if (shamsi) shamsiDate.setText(Shamsi.today(getResources()));

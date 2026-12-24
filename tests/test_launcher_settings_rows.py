@@ -61,6 +61,18 @@ def row_labels(layout_text, activity_text, strings):
     for view in ET.fromstring(layout_text).iter():
         text = attr(view, "text")
         style = view.get("style") or ""
+        if view.tag == "include" and view.get("layout") == "@layout/settings_row":
+            # This fork's two-pane screen: each row is an include whose name the activity gives it with
+            # `row(R.id.<id>, R.string.<name>, ...)`.
+            view_id = attr(view, "id").split("/")[-1]
+            found = re.search(r"row\(\s*R\.id\.%s\s*,\s*R\.string\.([a-z_0-9]+)" % re.escape(view_id),
+                              activity_text) if view_id else None
+            if not found:
+                continue
+            label = row_label(found.group(1), strings)
+            if label:
+                rows.append((view_id, label))
+            continue
         if text.startswith("@string/"):
             # A row that carries its own label (a settings row), or the 20sp caption of a group of
             # numbered choices. The hints under a row are 14sp and the title is 34sp, so neither is a row.
@@ -145,17 +157,15 @@ class ScreenRows(unittest.TestCase):
         self.assertTrue(self.section, "docs/launcher.md has no '%s' section" % SUMMARY)
         self.assertEqual(missing_rows(self.section, self.rows), [])
 
-    def test_readme_names_the_numbers_under_each_row(self):
-        columns = numbered("columns_label", self.layout_text)
-        under_dock = numbered("rows_below_dock_label", self.layout_text)
-        self.assertEqual(columns, ["4", "5", "6", "7"])
-        self.assertEqual(under_dock, ["0", "1", "2", "3"])
-        opacities = re.search(r"DOCK_OPACITIES\s*=\s*\{([0-9,\s]+)\}", self.activity_text).group(1)
-        opacities = [value.strip() for value in opacities.split(",") if value.strip()]
+    def test_the_fixed_layout_has_no_rows_and_is_documented(self):
+        """This fork fixes the layout in config.xml: no columns, rows-under-dock or opacity choices on the
+        screen, and the guide says what it is fixed to."""
+        self.assertEqual(numbered("columns_label", self.layout_text), [])
+        self.assertEqual(numbered("rows_below_dock_label", self.layout_text), [])
+        self.assertNotIn("DOCK_OPACITIES", self.activity_text)
         section = normalise(self.section)
-        self.assertIn("%s, %s, %s or %s" % tuple(columns), section)
-        self.assertIn("%s to %s" % (under_dock[0], under_dock[-1]), section)
-        self.assertIn("%s%%, %s%%, %s%% or %s%%" % tuple(opacities), section)
+        self.assertIn("four apps per row", section)
+        self.assertIn("no grid rows under the dock", section)
 
     def test_a_row_the_readme_leaves_out_is_reported(self):
         rows = [("reorderChoice", "Reorder apps"), ("walls", "Wallpaper")]

@@ -10,45 +10,34 @@ import android.content.pm.ResolveInfo;
 import android.os.Bundle;
 import android.provider.Settings;
 import android.view.View;
-import android.widget.TextView;
 import android.widget.LinearLayout;
+import android.widget.TextView;
 import android.widget.Toast;
 
-import java.io.File;
+import java.time.LocalDate;
+import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
-/** Remote-friendly settings owned by the launcher; system settings stay one row away. */
+/**
+ * Remote-friendly settings owned by the launcher, in two panes: on the left the title and what the focused row does,
+ * on the right the rows, each with its current value. System settings stay one row away. The layout (four apps per
+ * row, no grid under the dock, a solid dock, animations on) is fixed in config.xml and has no row here (FixedLayout).
+ */
 public final class LauncherSettingsActivity extends Activity {
     @Override
     protected void attachBaseContext(android.content.Context base) {
-        super.attachBaseContext(LauncherLocale.wrap(base));   // locale
+        super.attachBaseContext(LauncherLocale.wrap(base));   // locale and appearance
     }
 
     static final String EXTRA_REORDER = "com.gathin.tvhome.extra.REORDER_FROM_SETTINGS";
-    private SharedPreferences choices;
-    private final TextView[] columnChoices = new TextView[4];
-    private final TextView[] rowChoices = new TextView[4];
-    private static final int[] DOCK_OPACITIES = {100, 70, 50, 30};
-    private final TextView[] dockChoices = new TextView[DOCK_OPACITIES.length];
     private static final String[] CLOCK_FORMATS = {"system", "12", "24"};
     private final TextView[] clockChoices = new TextView[CLOCK_FORMATS.length];
-    private TextView wallpaperChoice;
-    private TextView animationsChoice;
-    private TextView advancedChoice;
-    private TextView nightChoice;
-    private TextView appearanceChoice;
-    private TextView autoUpdateChoice;
-    private TextView weatherChoice;
-    private TextView followThemeChoice;
-    private TextView openOnStartChoice;
-    private int columns;
-    private int rowsBelowDock;
-    private int dockOpacity;
+    private SharedPreferences choices;
+    private TextView helpTitle, helpText;
+    private View weatherRow, appearanceRow, nightRow, autoUpdateRow, openOnStartRow, resetRow;
     private String clockFormat;
-    private boolean animations;
-    private boolean advancedEffects;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -56,59 +45,57 @@ public final class LauncherSettingsActivity extends Activity {
         setContentView(R.layout.activity_launcher_settings);
         choices = getSharedPreferences(Config.SETTINGS_NAME, MODE_PRIVATE);
         Config config = Config.load(this);
-        View reorderChoice = findViewById(R.id.reorderChoice);
-        reorderChoice.setVisibility(config.launcherSettingsButton ? View.VISIBLE : View.GONE);
-        reorderChoice.setOnClickListener(v -> {
+        clockFormat = config.clockFormat;
+        helpTitle = findViewById(R.id.helpTitle);
+        helpText = findViewById(R.id.helpText);
+        String version = Ota.installedVersionName(this);
+        ((TextView) findViewById(R.id.settingsVersion)).setText(getString(R.string.settings_version, version));
+
+        View reorderRow = row(R.id.reorderChoice, R.string.reorder, R.string.reorder_hint, v -> {
             setResult(RESULT_OK, new Intent().putExtra(EXTRA_REORDER, true));
             finish();
         });
-        columns = config.columns;
-        rowsBelowDock = config.rowsBelowDock;
-        dockOpacity = config.dockOpacity;
-        clockFormat = config.clockFormat;
-        animations = config.animations;
-        advancedEffects = config.animations && config.advancedEffects;
+        reorderRow.setVisibility(config.launcherSettingsButton ? View.VISIBLE : View.GONE);
+        weatherRow = row(R.id.weatherChoice, R.string.weather_title, R.string.weather_help, v -> askCity());
+        appearanceRow = row(R.id.appearanceChoice, R.string.settings_section_look, R.string.appearance_help, v -> {
+            boolean wasLight = Appearance.light(this);
+            Appearance.setMode(this, Appearance.next(Appearance.mode(this)));
+            changed();
+            // These settings take the new colours at once; Home rebuilds when it comes back.
+            if (Appearance.light(this) != wasLight) recreate();
+            else refresh();
+        });
+        nightRow = row(R.id.nightChoice, R.string.night_mode_title, R.string.night_mode_help, v -> {
+            choices.edit().putBoolean(MainActivity.NIGHT_MODE_KEY, !nightMode()).apply();
+            changed();
+            refresh();
+        });
+        autoUpdateRow = row(R.id.autoUpdateChoice, R.string.auto_update_title, R.string.auto_update_help, v -> {
+            AutoUpdate.setEnabled(this, !AutoUpdate.enabled(this));
+            refresh();
+        });
+        row(R.id.updateChoice, R.string.ota_update, R.string.ota_update_help,
+                v -> open(new Intent(this, UpdateActivity.class)));
+        openOnStartRow = row(R.id.openOnStartChoice, R.string.open_on_start_label, R.string.open_on_start_help,
+                v -> showOpenOnStartPicker());
+        openOnStartRow.setVisibility(config.openOnStartChoice ? View.VISIBLE : View.GONE);
+        row(R.id.defaultHomeChoice, R.string.home_settings, R.string.home_settings_help,
+                v -> open(new Intent(this, HomeSettingsActivity.class)));
+        row(R.id.tvSettingsChoice, R.string.tv_settings, R.string.tv_settings_help,
+                v -> open(SystemSettings.intent(this, Settings.ACTION_SETTINGS)));
+        resetRow = row(R.id.followThemeChoice, R.string.settings_reset, R.string.settings_reset_help, v -> {
+            if (!hasOnTvChoices()) return;
+            choices.edit().remove(Config.CLOCK_FORMAT_KEY).remove(OpenOnStart.KEY)
+                    .remove(MainActivity.NIGHT_MODE_KEY).remove(Appearance.KEY).commit();
+            changed();
+            recreate();
+        });
 
-        int[] ids = {R.id.columns4, R.id.columns5, R.id.columns6, R.id.columns7};
-        for (int i = 0; i < ids.length; i++) {
-            final int value = i + 4;
-            columnChoices[i] = findViewById(ids[i]);
-            columnChoices[i].setOnClickListener(v -> {
-                if (columns == value) return;
-                columns = value;
-                choices.edit().putInt("columns", value).apply();
-                changed();
-                refresh();
-            });
-        }
-        int[] rowIds = {R.id.rows0, R.id.rows1, R.id.rows2, R.id.rows3};
-        for (int i = 0; i < rowIds.length; i++) {
-            final int value = i;
-            rowChoices[i] = findViewById(rowIds[i]);
-            rowChoices[i].setOnClickListener(v -> {
-                if (rowsBelowDock == value) return;
-                rowsBelowDock = value;
-                choices.edit().putInt(Config.ROWS_BELOW_DOCK_KEY, value).apply();
-                changed();
-                refresh();
-            });
-        }
-        int[] dockIds = {R.id.dock100, R.id.dock70, R.id.dock50, R.id.dock30};
-        for (int i = 0; i < dockIds.length; i++) {
-            final int value = DOCK_OPACITIES[i];
-            dockChoices[i] = findViewById(dockIds[i]);
-            dockChoices[i].setOnClickListener(v -> {
-                if (dockOpacity == value) return;
-                dockOpacity = value;
-                choices.edit().putInt(Config.DOCK_OPACITY_KEY, value).apply();
-                changed();
-                refresh();
-            });
-        }
         int[] clockIds = {R.id.clockSystem, R.id.clock12, R.id.clock24};
         for (int i = 0; i < clockIds.length; i++) {
             final String value = CLOCK_FORMATS[i];
             clockChoices[i] = findViewById(clockIds[i]);
+            explain(clockChoices[i], R.string.clock_format_title, R.string.clock_format_help);
             clockChoices[i].setOnClickListener(v -> {
                 if (value.equals(clockFormat)) return;
                 clockFormat = value;
@@ -121,128 +108,37 @@ public final class LauncherSettingsActivity extends Activity {
         // still need explicit ordering in Android's no-supportsRtl compatibility mode.
         if (getResources().getBoolean(R.bool.rtl_menu_bar))
             findViewById(android.R.id.content).setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
-        if (getResources().getBoolean(R.bool.rtl_app_grid)) {
-            reverseRow(columnChoices);
-            reverseRow(rowChoices);
-            reverseRow(dockChoices);
-            reverseRow(clockChoices);
-        }
-        wallpaperChoice = findViewById(R.id.wallpaperChoice);
-        wallpaperChoice.setOnClickListener(v -> showWallpaperPicker());
-        animationsChoice = findViewById(R.id.animationsChoice);
-        animationsChoice.setOnClickListener(v -> {
-            animations = !animations;
-            if (!animations) advancedEffects = false;
-            choices.edit().putBoolean("animations", animations)
-                    .putBoolean("advanced_effects", advancedEffects).apply();
-            changed();
-            refresh();
-        });
-        advancedChoice = findViewById(R.id.advancedChoice);
-        advancedChoice.setOnClickListener(v -> {
-            if (advancedEffects) {
-                setAdvanced(false);
-            } else {
-                new AlertDialog.Builder(this)
-                        .setTitle(R.string.advanced_effects)
-                        .setMessage(R.string.advanced_effects_warning)
-                        .setPositiveButton(R.string.enable, (dialog, which) -> setAdvanced(true))
-                        .setNegativeButton(android.R.string.cancel, null)
-                        .show();
-            }
-        });
-        weatherChoice = findViewById(R.id.weatherChoice);
-        weatherChoice.setOnClickListener(v -> askCity());
-        nightChoice = findViewById(R.id.nightChoice);
-        nightChoice.setOnClickListener(v -> {
-            choices.edit().putBoolean(MainActivity.NIGHT_MODE_KEY, !nightMode()).apply();
-            changed();
-            refresh();
-        });
-        appearanceChoice = findViewById(R.id.appearanceChoice);
-        appearanceChoice.setOnClickListener(v -> {
-            Appearance.setLight(this, !Appearance.light(this));
-            changed();
-            recreate();   // these settings take the new colours at once; Home rebuilds when it comes back
-        });
-        autoUpdateChoice = findViewById(R.id.autoUpdateChoice);
-        autoUpdateChoice.setOnClickListener(v -> {
-            AutoUpdate.setEnabled(this, !AutoUpdate.enabled(this));
-            refresh();
-        });
-        openOnStartChoice = findViewById(R.id.openOnStartChoice);
-        if (config.openOnStartChoice) {
-            openOnStartChoice.setVisibility(View.VISIBLE);
-            openOnStartChoice.setOnClickListener(v -> showOpenOnStartPicker());
-        }
-        followThemeChoice = findViewById(R.id.followThemeChoice);
-        followThemeChoice.setOnClickListener(v -> {
-            if (!hasOnTvChoices()) return;
-            choices.edit().remove("columns").remove(Config.ROWS_BELOW_DOCK_KEY).remove("animations")
-                    .remove("advanced_effects").remove(Config.WALLPAPER_CHOICE_KEY)
-                    .remove(Config.DOCK_OPACITY_KEY).remove(Config.CLOCK_FORMAT_KEY).remove(OpenOnStart.KEY)
-                    .remove(MainActivity.NIGHT_MODE_KEY).remove(Appearance.KEY).commit();
-            Config current = Config.load(this);
-            columns = current.columns;
-            rowsBelowDock = current.rowsBelowDock;
-            dockOpacity = current.dockOpacity;
-            clockFormat = current.clockFormat;
-            animations = current.animations;
-            advancedEffects = current.animations && current.advancedEffects;
-            changed();
-            refresh();
-        });
-        findViewById(R.id.defaultHomeChoice).setOnClickListener(v ->
-                open(new Intent(this, HomeSettingsActivity.class)));
-        findViewById(R.id.tvSettingsChoice).setOnClickListener(v ->
-                open(SystemSettings.intent(this, Settings.ACTION_SETTINGS)));
-        findViewById(R.id.updateChoice).setOnClickListener(v ->
-                open(new Intent(this, UpdateActivity.class)));
+        if (getResources().getBoolean(R.bool.rtl_app_grid)) reverseRow(clockChoices);
         refresh();
-        if (config.launcherSettingsButton) reorderChoice.requestFocus();
-        else columnChoices[Math.max(0, Math.min(columns - 4, 3))].requestFocus();
+        if (state == null) (config.launcherSettingsButton ? reorderRow : weatherRow).requestFocus();
+    }
+
+    /** Fills a settings_row: its name, what it does for the left pane, and its action. */
+    private View row(int id, int title, int help, View.OnClickListener action) {
+        View row = findViewById(id);
+        ((TextView) row.findViewById(R.id.rowTitle)).setText(title);
+        explain(row, title, help);
+        row.setOnClickListener(action);
+        return row;
+    }
+
+    /** The left pane says what the focused row or choice does. */
+    private void explain(View view, int title, int help) {
+        view.setOnFocusChangeListener((v, focused) -> {
+            if (!focused) return;
+            helpTitle.setText(title);
+            helpText.setText(help);
+        });
+    }
+
+    private static void value(View row, CharSequence text) {
+        ((TextView) row.findViewById(R.id.rowValue)).setText(text);
     }
 
     private void reverseRow(TextView[] views) {
         LinearLayout row = (LinearLayout) views[0].getParent();
         row.removeAllViews();
         for (int i = views.length - 1; i >= 0; i--) row.addView(views[i]);
-    }
-
-    private void showWallpaperPicker() {
-        File dir = Config.dir(this);
-        List<File> images = new java.util.ArrayList<>(WallpaperRotation.images(
-                dir == null ? null : new File(dir, "wallpapers")));
-        // A theme with a single wallpaper.jpg offers that picture too (Config maps the choice back to it).
-        File single = dir == null ? null : new File(dir, Config.WALLPAPER_NAME);
-        if (single != null && single.isFile()) images.add(0, single);
-        String[] labels = new String[images.size() + 1];
-        for (int i = 0; i < images.size(); i++) labels[i] = images.get(i).getName();
-        labels[images.size()] = getString(R.string.wallpaper_none);
-        String current = choices.getString(Config.WALLPAPER_CHOICE_KEY, null);
-        int checked = "none".equals(current) ? images.size()
-                : indexOf(images, current);
-        new AlertDialog.Builder(this)
-                .setTitle(R.string.wallpaper_label)
-                .setSingleChoiceItems(labels, checked, (dialog, which) -> {
-                    dialog.dismiss();
-                    if (which == images.size()) {
-                        choices.edit().putString(Config.WALLPAPER_CHOICE_KEY, "none").apply();
-                    } else {
-                        choices.edit().putString(Config.WALLPAPER_CHOICE_KEY,
-                                images.get(which).getName()).apply();
-                    }
-                    changed();
-                    Toast.makeText(this, R.string.wallpaper_applied, Toast.LENGTH_SHORT).show();
-                    refresh();
-                })
-                .setNeutralButton(R.string.wallpaper_theme_default, (dialog, which) -> {
-                    choices.edit().remove(Config.WALLPAPER_CHOICE_KEY).apply();
-                    changed();
-                    refresh();
-                })
-                .setNegativeButton(android.R.string.cancel, null)
-                .show();
     }
 
     /** Off, then every app with a TV entry point by name. Saved at once; it is read on the next boot. */
@@ -293,14 +189,6 @@ public final class LauncherSettingsActivity extends Activity {
         }
     }
 
-    private static int indexOf(List<File> images, String name) {
-        if (name == null) return -1;
-        for (int i = 0; i < images.size(); i++) {
-            if (images.get(i).getName().equals(name)) return i;
-        }
-        return -1;
-    }
-
     /**
      * A choice was saved. Home rebuilds when it next resumes because the change count moved, whether these
      * settings are left with Back or with the remote's Home button (which cancels the activity result).
@@ -311,46 +199,35 @@ public final class LauncherSettingsActivity extends Activity {
                 choices.getLong(Config.SETTINGS_REVISION_KEY, 0) + 1).apply();
     }
 
-    private void setAdvanced(boolean enabled) {
-        advancedEffects = enabled;
-        choices.edit().putBoolean("advanced_effects", enabled).apply();
-        changed();
-        refresh();
-    }
-
     private void refresh() {
-        for (int i = 0; i < columnChoices.length; i++) {
-            columnChoices[i].setSelected(columns == i + 4);
-        }
-        for (int i = 0; i < rowChoices.length; i++) {
-            rowChoices[i].setSelected(rowsBelowDock == i);
-        }
-        for (int i = 0; i < dockChoices.length; i++) {
-            dockChoices[i].setSelected(dockOpacity == DOCK_OPACITIES[i]);
-        }
         for (int i = 0; i < clockChoices.length; i++) {
             clockChoices[i].setSelected(CLOCK_FORMATS[i].equals(clockFormat));
         }
-        animationsChoice.setText(getString(R.string.animations_state,
-                getString(animations ? R.string.on : R.string.off)));
-        advancedChoice.setText(getString(R.string.advanced_effects_state,
-                getString(advancedEffects ? R.string.on : R.string.off)));
-        advancedChoice.setEnabled(animations);
-        advancedChoice.setAlpha(animations ? 1f : 0.5f);
-        String wallpaperCurrent = choices.getString(Config.WALLPAPER_CHOICE_KEY, null);
-        wallpaperChoice.setText(getString(R.string.wallpaper_state,
-                "none".equals(wallpaperCurrent) ? getString(R.string.wallpaper_none)
-                        : wallpaperCurrent != null ? wallpaperCurrent
-                        : getString(R.string.wallpaper_theme_default)));
-        openOnStartChoice.setText(getString(R.string.open_on_start_state, openOnStartLabel()));
-        nightChoice.setText(getString(R.string.night_mode_state, getString(nightMode() ? R.string.on : R.string.off)));
-        appearanceChoice.setText(getString(R.string.appearance_state,
-                getString(Appearance.light(this) ? R.string.appearance_light : R.string.appearance_dark)));
-        autoUpdateChoice.setText(getString(R.string.auto_update_state,
-                getString(AutoUpdate.enabled(this) ? R.string.on : R.string.off)));
         String city = HomeWeather.city(this);
-        weatherChoice.setText(getString(R.string.weather_city_state, city.isEmpty() ? getString(R.string.off) : city));
-        followThemeChoice.setSelected(!hasOnTvChoices());
+        value(weatherRow, city.isEmpty() ? getString(R.string.off) : city);
+        value(appearanceRow, appearanceLabel());
+        value(nightRow, getString(nightMode() ? R.string.on : R.string.off));
+        value(autoUpdateRow, getString(AutoUpdate.enabled(this) ? R.string.on : R.string.off));
+        value(openOnStartRow, openOnStartLabel());
+        boolean resettable = hasOnTvChoices();
+        value(resetRow, resettable ? "" : getString(R.string.settings_reset_none));
+        resetRow.setAlpha(resettable ? 1f : 0.6f);
+    }
+
+    /** Dark, Light, or Auto with the time it changes next ("Auto · light until 17:02"). */
+    private String appearanceLabel() {
+        String mode = Appearance.mode(this);
+        if (Appearance.LIGHT.equals(mode)) return getString(R.string.appearance_light);
+        if (!Appearance.AUTO.equals(mode)) return getString(R.string.appearance_dark);
+        int[] sun = Appearance.sun(this, LocalDate.now());
+        LocalTime now = LocalTime.now();
+        int minute = now.getHour() * 60 + now.getMinute();
+        boolean light = Appearance.isDay(minute, sun[0], sun[1]);
+        // Light until sunset; dark until sunrise (tomorrow's, close enough to today's for a label).
+        int until = light ? sun[1] : sun[0];
+        String time = android.text.format.DateFormat.getTimeFormat(this).format(java.util.Date.from(
+                LocalDate.now().atTime((until / 60) % 24, until % 60).atZone(java.time.ZoneId.systemDefault()).toInstant()));
+        return getString(light ? R.string.appearance_auto_light_until : R.string.appearance_auto_dark_until, time);
     }
 
     /**
@@ -403,9 +280,12 @@ public final class LauncherSettingsActivity extends Activity {
                     new AlertDialog.Builder(this)
                             .setTitle(R.string.weather_search_title)
                             .setItems(labels, (d, which) -> {
+                                boolean wasLight = Appearance.light(this);
                                 HomeWeather.setCity(this, result.get(which));
                                 changed();
-                                refresh();
+                                // Auto appearance follows the new city's sun: rebuild if that turned it light or dark.
+                                if (Appearance.light(this) != wasLight) recreate();
+                                else refresh();
                             })
                             .setNegativeButton(android.R.string.cancel, null)
                             .show();
@@ -420,10 +300,7 @@ public final class LauncherSettingsActivity extends Activity {
     }
 
     private boolean hasOnTvChoices() {
-        return choices.contains("columns") || choices.contains(Config.ROWS_BELOW_DOCK_KEY)
-                || choices.contains("animations") || choices.contains("advanced_effects")
-                || choices.contains(Config.WALLPAPER_CHOICE_KEY) || choices.contains(Config.DOCK_OPACITY_KEY)
-                || choices.contains(Config.CLOCK_FORMAT_KEY) || choices.contains(OpenOnStart.KEY)
+        return choices.contains(Config.CLOCK_FORMAT_KEY) || choices.contains(OpenOnStart.KEY)
                 || choices.contains(MainActivity.NIGHT_MODE_KEY) || choices.contains(Appearance.KEY);
     }
 

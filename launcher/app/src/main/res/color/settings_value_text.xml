@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A settings row's value: the accent colour at rest, the focus text colour on the focus pill. -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_focused="true" android:color="@color/settings_focus_text" />
+    <item android:color="@color/settings_accent" />
+</selector>

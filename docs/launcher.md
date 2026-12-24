@@ -89,36 +89,47 @@ that app into the chosen place and ends the mode. Arrows move focus as usual, an
 opened while the mode is on. Back goes one step back - from choosing the app to choosing the place, then out
 of the mode - and leaving the mode is where the new order is saved, so Back twice is a way out without a swap.
 
-The launcher's own page has these rows, top to bottom:
+The launcher's own page has two panes: on the left its title, the version and what the focused row does; on the
+right the rows, each with its current value at the far end, in four groups. Top to bottom:
 
-- **Reorder apps**, only with `launcher_settings_button` (on by default in this fork), the same as the menu's.
-- **Apps per row** 4, 5, 6 or 7; **Rows below dock** 0 to 3, how many rows of tiles stay visible under the
-  dock band; **Dock band opacity** 100%, 70%, 50% or 30%. The last two only do anything while the dock is
-  its own row (`dock_row`, on by default).
-- **Clock**: **System** follows the TV's 12- or 24-hour setting; **12-hour** or **24-hour** sets the launcher's
-  clocks (Home and the clock screensaver) to that, whatever the TV uses (`clock_format` in a theme).
-- **Weather above the date**: Off, or a city typed with the remote's keyboard and picked from the matches.
-  The current temperature and sky then show above the date, from Open-Meteo, refreshed at most every
-  30 minutes while Home is on screen. Off clears the city and hides the line.
-- **Wallpaper**: one picture from the theme's collection (or its `wallpaper.jpg`), **None**, or **Theme
-  default**. A pick holds that picture and stops the rotation until you choose Theme default, press
-  Follow theme, or push the theme again.
-- **Animations** on or off, and **Advanced effects** (tile lift, icon zoom and smooth ambient-colour
-  transitions; they may use more memory) once animations are on.
-- **Night mode (dimmer from 10 pm to 7 am)** on or off: Home is dimmed by `night_dim` percent between
-  `night_start_hour` and `night_end_hour` (`config.xml`, 22 to 7 and 40% as shipped; the row's label
-  names the shipped hours). On by default (`night_mode`).
-- **Appearance**: **Dark** (the default) or **Light**, for every launcher screen.
-- **Open on start**, only with `open_on_start_choice`: Off, or an app that opens instead of Home the first
-  time Home comes up after the TV starts. Once per boot, so Home and Back still reach the launcher.
-- **Follow theme (reset on-TV choices)**, which clears every choice above. Pushing or resetting a theme
-  clears them too.
-- **Choose default home** opens Android's home picker.
-- **Mise à jour** (Update) opens this fork's Update screen: it checks the latest Release, and OK
-  downloads it, verifies it and opens Android's installer.
-- **Automatic updates** on (the default) or off: the same check at most once a day when Home comes to
-  the front; a verified update opens the installer over Home, never over an app, and needs one OK.
-- **TV system settings** opens the TV's own settings page.
+- **Home**
+  - **Reorder apps**, only with `launcher_settings_button` (on by default in this fork), the same as the menu's.
+  - **Weather**: Off, or a city typed with the remote's keyboard and picked from the matches. The current
+    temperature and sky then show above the date, from Open-Meteo, refreshed at most every 30 minutes while
+    Home is on screen. Off clears the city and hides the line.
+  - **Appearance**: **Dark** (the default), **Light** or **Auto**, for every launcher screen. Auto is light
+    from sunrise to sunset, computed offline for the weather city (else `latitude` and `longitude` in
+    `config.xml`, else 07:00 to 18:30); the row says when it changes next ("Auto · light until 17:00"), and
+    Home rebuilds itself in the other colours when the sun rises or sets.
+  - **Night mode** on or off: Home is dimmed by `night_dim` percent between `night_start_hour` and
+    `night_end_hour` (`config.xml`, 22 to 7 and 40% as shipped). On by default (`night_mode`).
+- **Clock**: **System** follows the TV's 12- or 24-hour setting; **12-hour** or **24-hour** sets the
+  launcher's clocks (Home and the clock screensaver) to that, whatever the TV uses (`clock_format` in a theme).
+- **Updates**
+  - **Automatic updates** on (the default) or off: at most once a day when Home comes to the front, the
+    latest Release is checked; a verified update opens the installer over Home, never over an app, and
+    needs one OK.
+  - **Check for updates** opens this fork's Update screen: it checks the latest Release, and OK downloads
+    it, verifies it and opens Android's installer.
+- **System**
+  - **Open on start**, only with `open_on_start_choice`: Off, or an app that opens instead of Home the
+    first time Home comes up after the TV starts. Once per boot, so Home and Back still reach the launcher.
+  - **Choose default home** opens Android's home picker.
+  - **TV system settings** opens the TV's own settings page.
+  - **Reset my choices** goes back to the theme's appearance, night mode, clock and open-on-start. The
+    weather city and the order of the apps stay.
+
+This fork fixes Home's layout in `config.xml` and offers no row to change it: four apps per row, no grid
+rows under the dock, a solid dock band, animations on and advanced effects off, no wallpaper. Choices an
+older version saved on the TV for those are dropped at start (`FixedLayout`). A theme's `config.json` can
+still set them.
+
+**The hero card.** Over Home, the focused dock app's own TV banner sits as a card above the dock. Each new
+card fades in, a soft light sweeps across it once, and it drifts slowly towards the viewer for six seconds,
+then rests: Home draws nothing at all while nobody moves.
+
+**The greeting.** With two names joined by " & " in `greeting_name` ("Olivier & Eugénie"), each return to
+Home says them in a random order.
 
 **Change the default home:** Launcher settings and the optional Default-home tile
 (`show_home_settings_shortcut`) open Android's home picker. Choose the original launcher to stop using

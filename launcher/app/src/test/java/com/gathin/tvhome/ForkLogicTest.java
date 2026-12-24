@@ -124,4 +124,27 @@ public class ForkLogicTest {
         assertEquals("00ff10a5", Ota.toHex(new byte[] {0, (byte) 0xFF, 0x10, (byte) 0xA5}));
         assertEquals("", Ota.toHex(new byte[0]));
     }
+
+    // ---- Appearance and greeting ------------------------------------------------------------------------------------
+
+    @Test public void autoIsLightFromSunriseToSunset() {
+        assertFalse(Appearance.isDay(7 * 60 + 59, 8 * 60, 17 * 60));
+        assertTrue(Appearance.isDay(8 * 60, 8 * 60, 17 * 60));
+        assertTrue(Appearance.isDay(16 * 60 + 59, 8 * 60, 17 * 60));
+        assertFalse(Appearance.isDay(17 * 60, 8 * 60, 17 * 60));
+    }
+
+    @Test public void theAppearanceRowCyclesDarkLightAuto() {
+        assertEquals(Appearance.LIGHT, Appearance.next(Appearance.DARK));
+        assertEquals(Appearance.AUTO, Appearance.next(Appearance.LIGHT));
+        assertEquals(Appearance.DARK, Appearance.next(Appearance.AUTO));
+    }
+
+    @Test public void twoNamesAreSaidEitherWay() {
+        assertEquals("Olivier & Eugénie", GreetingNames.order("Olivier & Eugénie", false));
+        assertEquals("Eugénie & Olivier", GreetingNames.order("Olivier & Eugénie", true));
+        assertEquals("Olivier", GreetingNames.order("Olivier", true));
+        assertEquals("A & B & C", GreetingNames.order("A & B & C", true));
+        assertEquals(" & B", GreetingNames.order(" & B", true));
+    }
 }
