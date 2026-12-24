@@ -30,7 +30,7 @@ import java.util.Random;
  */
 final class HeroMotion {
     private static final long DRIFT_MS = 6000;
-    private static final float DRIFT_SCALE = 1.02f;
+    private static final float DRIFT_SCALE = 1.012f;   // a band the width of the screen: 1% is already 20 px
 
     /** The effects, in Shine.mode order: four sweeps (angle in degrees, screen y down), the ring and the rim glint. */
     static final int SWEEP_UP_RIGHT = 0, SWEEP_DOWN_LEFT = 1, SWEEP_DOWN = 2, SWEEP_LEFT = 3, RING = 4, RIM = 5;
@@ -69,12 +69,15 @@ final class HeroMotion {
         if (shine != null) shine.end();
     }
 
-    /** A new card arrived: play one light effect across it, once, after delayMs. */
-    void shine(View card, int pad, float radius, long delayMs) {
+    /**
+     * A new card arrived: play one light effect across it, once, after delayMs, inside the view less padX at the
+     * sides and padY at top and bottom (the sharp banner in the middle of a poster).
+     */
+    void shine(View card, int padX, int padY, float radius, long delayMs) {
         if (shine != null) shine.end();
         int effect = nextEffect(lastEffect, random.nextInt(Integer.MAX_VALUE));
         lastEffect = effect;
-        Shine light = new Shine(effect, pad, radius, density);
+        Shine light = new Shine(effect, padX, padY, radius, density);
         card.setForeground(light);
         shine = ValueAnimator.ofFloat(0f, 1f);
         shine.setStartDelay(delayMs);
@@ -99,7 +102,7 @@ final class HeroMotion {
     /** One light effect inside the card's rounded rectangle (the bitmap's shadow pad around it); at(t) plays it. */
     private static final class Shine extends Drawable {
         private static final int PEAK = 0x66;
-        private final int mode, pad;
+        private final int mode, padX, padY;
         private final float radius, density;
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Matrix matrix = new Matrix();
@@ -109,9 +112,10 @@ final class HeroMotion {
         private float from, to, band;
         private float t = -1f;
 
-        Shine(int mode, int pad, float radius, float density) {
+        Shine(int mode, int padX, int padY, float radius, float density) {
             this.mode = mode;
-            this.pad = pad;
+            this.padX = padX;
+            this.padY = padY;
             this.radius = radius;
             this.density = density;
         }
@@ -123,7 +127,7 @@ final class HeroMotion {
 
         @Override
         protected void onBoundsChange(Rect b) {
-            card.set(b.left + pad, b.top + pad, b.right - pad, b.bottom - pad);
+            card.set(b.left + padX, b.top + padY, b.right - padX, b.bottom - padY);
             float cx = card.centerX(), cy = card.centerY();
             paint.setStyle(Paint.Style.FILL);
             paint.setStrokeWidth(0f);

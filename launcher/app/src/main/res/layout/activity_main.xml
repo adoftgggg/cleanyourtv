@@ -30,9 +30,9 @@
         android:layout_height="match_parent"
         android:alpha="0" />
 
-    <!-- The focused dock app's own TV banner, top right in the room above the dock, at most 2.5 times its own size so
-         it stays sharp, its edges faded out in the bitmap itself (HeroBanner). Two views so one app's banner fades
-         into the next; only they fade, never this full-screen frame, which would need an offscreen buffer. -->
+    <!-- The focused dock app's band, centred between the clock and the app's name (HeroBanner): its artwork blurred to
+         fill it, the banner itself sharp in the middle. Two views so one app's band fades into the next; only they
+         fade, never this full-screen frame, which would need an offscreen buffer. -->
     <FrameLayout
         android:id="@+id/heroBackdrop"
         android:layout_width="match_parent"
@@ -44,7 +44,7 @@
             android:id="@+id/heroBanner"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_gravity="top|end"
+            android:layout_gravity="top|center_horizontal"
             android:layout_marginTop="112dp"
             android:alpha="0"
             android:scaleType="center"
@@ -54,7 +54,7 @@
             android:id="@+id/heroBannerNext"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_gravity="top|end"
+            android:layout_gravity="top|center_horizontal"
             android:layout_marginTop="112dp"
             android:alpha="0"
             android:scaleType="center"
