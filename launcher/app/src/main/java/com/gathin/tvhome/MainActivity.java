@@ -1001,9 +1001,18 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             // Only one of Wi-Fi, the gear and the launcher button shows its name: the one with focus, else Wi-Fi.
             folding = new TextView[] {btnWifi, (TextView) btnBoxSettings, (TextView) btnSettings};
             foldLabels = new CharSequence[] {null, getString(R.string.settings), getString(R.string.launcher_settings)};
+            foldInk = btnWifi.getTextColors();
+            foldMotion = new android.animation.ValueAnimator[folding.length];
+            // Open as laid out: Wi-Fi named, the two settings pills icons already (makeIconOnly above, the gear's style).
+            foldOpen = new boolean[] {true, false, false};
+            for (int i = 1; i < folding.length; i++) {
+                folding[i].setSingleLine(true);   // while a pill narrows its name stays on one line, under the fade
+                folding[i].setContentDescription(foldLabels[i]);
+            }
             View.OnFocusChangeListener fold = (v, focused) -> handler.post(() -> unfoldPill(true));
             for (TextView pill : folding) pill.setOnFocusChangeListener(fold);
-            unfoldPill(false);
+            unfolded = btnWifi.getVisibility() == View.VISIBLE ? btnWifi : null;
+            if (unfolded == null) foldOpen[0] = false;
         }
         btnReorder.setOnKeyListener(pillKeys);
         btnLibraryTop.setOnKeyListener(pillKeys);
@@ -3460,11 +3469,16 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     /** This fork: the top-bar pills that fold to an icon, and the names the two settings pills unfold to. */
     private TextView[] folding;
     private CharSequence[] foldLabels;
+    private boolean[] foldOpen;
+    private android.animation.ValueAnimator[] foldMotion;
+    private android.content.res.ColorStateList foldInk;
     private TextView unfolded;
+    private static final long FOLD_MS = 300;
 
     /**
      * Unfolds the focused pill among Wi-Fi, the TV's settings and Launcher settings to its name, and folds the others to
-     * their icon; with none focused, Wi-Fi shows its name. The pills slide to their new widths together.
+     * their icon; with none focused, Wi-Fi shows its name. Each pill's own width and padding move (its rounded background
+     * redrawn at every size, never clipped), its name fading out first when it folds and in last when it unfolds.
      */
     private void unfoldPill(boolean animate) {
         if (folding == null || isDestroyed()) return;
@@ -3472,36 +3486,98 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         TextView open = btnWifi.getVisibility() == View.VISIBLE ? btnWifi : null;
         for (TextView pill : folding) if (pill == focus) open = pill;
         if (open == unfolded) return;
-        if (animate && animations && !reducedMotion) {
-            android.transition.ChangeBounds slide = new android.transition.ChangeBounds();
-            slide.setResizeClip(true);   // the name is cut by the pill's edge while it grows, never drawn past it
-            slide.setDuration(260);
-            slide.setInterpolator(new android.view.animation.DecelerateInterpolator(1.5f));
-            android.transition.TransitionManager.beginDelayedTransition(findViewById(R.id.topButtons), slide);
-        }
+        unfolded = open;
+        boolean motion = animate && animations && !reducedMotion;
         for (int i = 0; i < folding.length; i++) {
-            TextView pill = folding[i];
-            if (pill == open) {
-                CharSequence name = pill != btnWifi ? foldLabels[i]
-                        : !TextUtils.isEmpty(btnWifi.getText()) ? btnWifi.getText() : btnWifi.getContentDescription();
-                if (pill == btnWifi) wifiIconOnly = false;
-                pill.setText(name);
-                pill.setContentDescription(null);
-                int start = Math.round(16 * density), end = Math.round(20 * density);
-                pill.setPaddingRelative(start, 0, end, 0);
-                pill.setCompoundDrawablePadding(Math.round(9 * density));
-                pill.getLayoutParams().width = ViewGroup.LayoutParams.WRAP_CONTENT;
-                if (pill == btnWifi) pill.setMaxWidth(Math.round(180 * density));
-            } else if (pill.getText() != null && pill.getText().length() > 0 || pill.getLayoutParams().width != Math.round(42 * density)) {
-                if (pill == btnWifi) wifiIconOnly = true;   // network updates then keep its name in the description
-                CharSequence name = pill != btnWifi ? foldLabels[i]
-                        : !TextUtils.isEmpty(pill.getText()) ? pill.getText() : pill.getContentDescription();
-                makeIconOnly(pill);
-                pill.setContentDescription(name);   // talkback still says what the icon is
+            boolean wanted = folding[i] == open;
+            if (foldOpen[i] == wanted) continue;
+            foldOpen[i] = wanted;
+            foldPill(i, wanted, motion);
+        }
+    }
+
+    /** The pill's name: the settings label, or Wi-Fi's current text (kept in its description while folded). */
+    private CharSequence pillName(int i) {
+        TextView pill = folding[i];
+        if (pill != btnWifi) return foldLabels[i];
+        return !TextUtils.isEmpty(pill.getText()) ? pill.getText() : pill.getContentDescription();
+    }
+
+    private void foldPill(int i, boolean open, boolean motion) {
+        TextView pill = folding[i];
+        if (foldMotion[i] != null) foldMotion[i].cancel();
+        foldMotion[i] = null;
+        CharSequence name = pillName(i);
+        ViewGroup.LayoutParams lp = pill.getLayoutParams();
+        int icon = Math.round(42 * density);
+        int fromW = lp.width > 0 ? lp.width : pill.getWidth();
+        int fromStart = pill.getPaddingStart(), fromEnd = pill.getPaddingEnd();
+        int toStart = Math.round((open ? 16 : 10) * density), toEnd = Math.round((open ? 20 : 10) * density);
+        if (pill == btnWifi) wifiIconOnly = !open;   // folded, network updates keep its name in the description
+        int toW = icon;
+        if (open) {
+            pill.setText(name);
+            pill.setContentDescription(null);
+            pill.setCompoundDrawablePadding(Math.round(9 * density));
+            pill.setPaddingRelative(toStart, 0, toEnd, 0);
+            pill.measure(View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
+                    View.MeasureSpec.makeMeasureSpec(icon, View.MeasureSpec.EXACTLY));
+            toW = pill.getMeasuredWidth();
+            if (pill == btnWifi) toW = Math.min(toW, Math.round(180 * density));
+        }
+        if (!motion || fromW <= 0) {
+            finishFold(pill, open, name);
+            return;
+        }
+        // Back to where it was, then move: width and padding together, so the icon glides rather than jumps.
+        pill.setPaddingRelative(fromStart, 0, fromEnd, 0);
+        lp.width = fromW;
+        pill.setTextColor(foldInk.withAlpha(open ? 0 : 255));
+        pill.setEllipsize(null);   // no "Wi-…" while it narrows: the name fades instead
+        final int w0 = fromW, w1 = toW;
+        android.animation.ValueAnimator move = android.animation.ValueAnimator.ofFloat(0f, 1f);
+        move.setDuration(FOLD_MS);
+        move.setInterpolator(new android.view.animation.PathInterpolator(0.3f, 0f, 0.1f, 1f));
+        move.addUpdateListener(a -> {
+            float t = (float) a.getAnimatedValue();
+            lp.width = Math.round(w0 + (w1 - w0) * t);
+            pill.setPaddingRelative(Math.round(fromStart + (toStart - fromStart) * t), 0,
+                    Math.round(fromEnd + (toEnd - fromEnd) * t), 0);
+            float ink = open ? Math.max(0f, (t - 0.55f) / 0.45f) : Math.max(0f, 1f - t / 0.22f);
+            pill.setTextColor(foldInk.withAlpha(Math.round(255 * ink)));
+            pill.requestLayout();
+        });
+        move.addListener(new android.animation.AnimatorListenerAdapter() {
+            private boolean cancelled;
+
+            @Override
+            public void onAnimationCancel(android.animation.Animator a) {
+                cancelled = true;
             }
+
+            @Override
+            public void onAnimationEnd(android.animation.Animator a) {
+                if (!cancelled) finishFold(pill, open, name);
+            }
+        });
+        foldMotion[i] = move;
+        move.start();
+    }
+
+    /** The pill at rest: named and sized to its text, or a 42dp round icon that still tells talkback its name. */
+    private void finishFold(TextView pill, boolean open, CharSequence name) {
+        pill.setTextColor(foldInk);
+        if (pill == btnWifi) pill.setEllipsize(TextUtils.TruncateAt.END);   // a long network name, at rest
+        if (open) {
+            pill.getLayoutParams().width = ViewGroup.LayoutParams.WRAP_CONTENT;
+            pill.setPaddingRelative(Math.round(16 * density), 0, Math.round(20 * density), 0);
+            pill.setCompoundDrawablePadding(Math.round(9 * density));
+            pill.requestLayout();
+        } else {
+            makeIconOnly(pill);
+            pill.setContentDescription(name);
             pill.requestLayout();
         }
-        unfolded = open;
     }
 
     /** config.xml icon_only_buttons. */

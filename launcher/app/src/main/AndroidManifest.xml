@@ -262,6 +262,15 @@
              BOOT_COMPLETED receiver that the manifest declares enabled; the state an app sets at run time does not
              count (#3304). So it is disabled in every build but one made with BOOT_LISTING=1 (build-and-install),
              and changes nothing on other TVs. -->
+        <!-- This fork: Home back in front once an update has replaced the launcher, not the last app used. -->
+        <receiver
+            android:name=".HomeAfterUpdate"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+
         <receiver
             android:name=".BootListing"
             android:enabled="${bootListing}"
