@@ -146,6 +146,16 @@ final class HeroBanner {
         return style;
     }
 
+    /** How far inside the band's bitmap its soft oval shows whole: the light effects stay within it. */
+    int shapeInset() {
+        return Math.round(FEATHER_DP * ctx.getResources().getDisplayMetrics().density * 0.55f);
+    }
+
+    /** The oval's corner radius for a band this many pixels high, inside shapeInset (as the mask draws it). */
+    float shapeRadius(int bandH) {
+        return Math.max(0f, bandH * 0.42f - shapeInset());
+    }
+
 
     /**
      * The largest card allowed, in pixels, without its shadow. A different size drops the cache, so it is rounded to

@@ -2386,8 +2386,9 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                 out.setForeground(null);
             }).start();
             if (heroMotion != null) {
-                int pad = heroBanners.style().pad;
-                heroMotion.shine(in, pad, pad, heroBanners.style().radius, 260);
+                // The light follows the band's soft oval, not its bitmap's square edges.
+                int inset = heroBanners.shapeInset();
+                heroMotion.shine(in, inset, inset, heroBanners.shapeRadius(bitmap.getHeight()), 260);
             }
         }
         heroBanner = in;
