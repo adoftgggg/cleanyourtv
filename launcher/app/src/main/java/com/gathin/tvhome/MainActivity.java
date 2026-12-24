@@ -239,6 +239,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     /** Whether the two names of greeting_name ("A & B") are said the other way round this time. */
     private boolean namesSwapped;
     private int greetingDraw;
+    /** The family's own days, from celebrations.txt on the TV (Celebrations). */
+    private java.util.List<Celebrations.Day> celebrations = java.util.Collections.emptyList();
     private final java.util.Random nameOrder = new java.util.Random();
     /** Optional time-of-day backdrop (config.xml, sky_intensity); 0 keeps it hidden. */
     private SkyView sky;
@@ -1184,6 +1186,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         // "Olivier & Eugénie" one time, "Eugénie & Olivier" another: drawn on each return to Home.
         namesSwapped = nameOrder.nextBoolean();
         greetingDraw = nameOrder.nextInt(Integer.MAX_VALUE);   // which "Bonjour" this time (Greetings)
+        celebrations = Celebrations.load(Config.dir(this));   // a few lines; read again so an edited file shows
         // Something changed in Launcher settings: rebuild with it, however the settings were left. Only Back
         // delivered their RESULT_OK; Home (the remote's button) clears them off this task and the result comes
         // back cancelled, so a new wallpaper or layout waited for the next process start.
@@ -3149,11 +3152,21 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             else res = R.string.good_night;
         }
         String festiveGreeting = festive ? festival.greetingText(getResources()) : "";
-        if (!festiveGreeting.isEmpty()) {
+        // The family's own days (celebrations.txt on the TV): a birthday wins over everything, a monthly day gives way
+        // to Christmas and New Year.
+        LocalDate today = LocalDate.now();
+        String celebration = Celebrations.yearly(celebrations, today);
+        if (celebration == null && festiveGreeting.isEmpty() && Greetings.special(today, hour) == Greetings.NONE) {
+            celebration = Celebrations.monthly(celebrations, today);
+        }
+        if (celebration != null) {
+            greeting.setText(celebration);
+            greeting.setTextColor(greetingColor);
+        } else if (!festiveGreeting.isEmpty()) {
             greeting.setText(festiveGreeting);
             greeting.setTextColor(liftTowardsWhite(festival.accentColor(), 0.25f));
         } else {
-            String word = Greetings.word(getResources(), lang, res, LocalDate.now(), hour, greetingDraw);
+            String word = Greetings.word(getResources(), lang, res, today, hour, greetingDraw);
             greeting.setText(greetingName.isEmpty() ? word
                     : getString(R.string.greeting_with_name, word, GreetingNames.order(greetingName, namesSwapped)));
             greeting.setTextColor(greetingColor);

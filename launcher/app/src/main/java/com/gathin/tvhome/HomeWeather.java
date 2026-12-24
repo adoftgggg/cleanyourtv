@@ -131,7 +131,8 @@ final class HomeWeather {
         if (city(ctx).isEmpty()) return "";
         if (!fresh(cache.getLong("at_ms", 0), System.currentTimeMillis())) return "";
         int temp = (int) Math.round(Double.longBitsToDouble(cache.getLong("temp_c", 0)));
-        return temp + "°  ·  " + ctx.getString(sky(cache.getInt("code", 3), cache.getBoolean("day", true)));
+        return temp + "°  ·  " + ctx.getString(sky(cache.getInt("code", 3), cache.getBoolean("day", true)))
+                + "  ·  " + city(ctx);   // where it is: "5°  ·  Fog  ·  Paris"
     }
 
     private void refresh() {

@@ -139,6 +139,24 @@ return to Home. Christmas Eve and New Year's Eve evenings, Christmas Day and New
 With two names joined by " & " in `greeting_name` ("Olivier & Eugénie"), they come in a random order too.
 The date beside the clock shows the year (`date_format_year`).
 
+**The family's own days.** Birthdays, a wedding anniversary or a day of every month go in `celebrations.txt` in
+the theme folder on the TV, never in this repository (they are real people's dates). One per line, the date, then
+`|` or a tab, then the greeting Home shows that day instead of the usual one:
+
+```
+14/03 | Happy birthday Ann
+07/09 | Happy wedding anniversary, Ann & Bob
+12    | Happy monthly anniversary, Ann & Bob
+```
+
+A date without a month is that day of every month. A yearly day wins over Christmas and New Year; a monthly one
+gives way to them. The shell may not write into `Android/data` on Android 11 and later, so write the file through
+the launcher: `adb push celebrations.txt /data/local/tmp/c.txt`, then
+`adb shell "content write --uri content://com.gathin.tvhome.theme/celebrations.txt < /data/local/tmp/c.txt"`.
+It is read again on every return to Home.
+
+**The weather line** names the place as well: "5° · Fog · Paris".
+
 **Change the default home:** Launcher settings and the optional Default-home tile
 (`show_home_settings_shortcut`) open Android's home picker. Choose the original launcher to stop using
 CleanYourTV as Home, or CleanYourTV to return. The original launcher must be enabled; if the install

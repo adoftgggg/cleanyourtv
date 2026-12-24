@@ -179,4 +179,15 @@ public class ForkLogicTest {
             assertEquals(last < 0 ? HeroMotion.EFFECTS : HeroMotion.EFFECTS - 1, seen.size());
         }
     }
+
+    @Test public void theFamilysDaysAreReadFromTheirFile() {
+        java.util.List<Celebrations.Day> days = Celebrations.parse(
+                "# nos dates\n14/03 | Joyeux anniversaire A\n07/09\tJoyeux anniversaire B\n12 | Mois\nbad line\n31/13 | no\n");
+        assertEquals(3, days.size());
+        assertEquals("Joyeux anniversaire A", Celebrations.yearly(days, java.time.LocalDate.of(2027, 3, 14)));
+        assertEquals("Joyeux anniversaire B", Celebrations.yearly(days, java.time.LocalDate.of(2027, 9, 7)));
+        assertNull(Celebrations.yearly(days, java.time.LocalDate.of(2027, 6, 12)));
+        assertEquals("Mois", Celebrations.monthly(days, java.time.LocalDate.of(2027, 6, 12)));
+        assertNull(Celebrations.monthly(days, java.time.LocalDate.of(2027, 3, 14)));
+    }
 }
