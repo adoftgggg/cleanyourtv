@@ -130,6 +130,10 @@ left, a ring opening from its centre, or a glint running once round its edge; ne
 then drifts slowly towards the viewer, up or a little to one side, for six seconds and rests: Home draws
 nothing at all while nobody moves.
 
+**The top bar.** Beside Wi-Fi, a gear opens the TV's own settings and a round button opens Launcher settings.
+Only one of the three shows its name: the one with focus, else Wi-Fi; moving along them, the focused one widens
+to its name while the others fold to their icon.
+
 **Light and dark.** When Auto turns Home light or dark, or another appearance is picked in Launcher settings,
 Home fades into the new background colour and the rebuilt Home fades in from it, instead of a cut.
 

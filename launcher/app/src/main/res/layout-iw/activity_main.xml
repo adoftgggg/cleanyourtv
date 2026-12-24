@@ -415,6 +415,15 @@
                 android:clipToPadding="false"
                 android:orientation="horizontal">
 
+                <!-- This fork: the TV's own settings as a gear, beside a round Launcher settings button. -->
+                <TextView
+                    android:id="@+id/btnBoxSettings"
+                    style="@style/TopButtonIcon"
+                    android:visibility="gone"
+                    android:contentDescription="@string/tv_settings"
+                    android:drawableStart="@drawable/ic_settings"
+                    android:nextFocusDown="@+id/grid" />
+
                 <TextView
                     android:id="@+id/btnSettings"
                     style="@style/TopButton"
