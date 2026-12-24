@@ -203,4 +203,31 @@
     <string name="settings_reset_help">חזרה למראה, למצב הלילה ולשעון של ערכת הנושא. עיר מזג האוויר וסדר האפליקציות נשמרים.</string>
     <string name="settings_reset_none">אין מה לאפס</string>
     <string name="open_on_start_help">אפליקציה שנפתחת מעצמה כשהטלוויזיה מופעלת.</string>
+    <string name="greeting_christmas_eve">ערב חג מולד שמח</string>
+    <string name="greeting_christmas">חג מולד שמח</string>
+    <string name="greeting_new_years_eve">סילבסטר שמח</string>
+    <string name="greeting_new_year">שנה אזרחית טובה</string>
+    <string name="date_format_year">EEEE  d בMMMM yyyy</string>
+    <string-array name="greetings_morning">
+        <item>בוקר טוב</item>
+        <item>שלום</item>
+        <item>היי</item>
+        <item>יום נעים</item>
+    </string-array>
+    <string-array name="greetings_afternoon">
+        <item>צהריים טובים</item>
+        <item>שלום</item>
+        <item>היי</item>
+        <item>אחר צהריים נעים</item>
+    </string-array>
+    <string-array name="greetings_evening">
+        <item>ערב טוב</item>
+        <item>שלום</item>
+        <item>ערב נעים</item>
+    </string-array>
+    <string-array name="greetings_night">
+        <item>לילה טוב</item>
+        <item>חלומות פז</item>
+        <item>שלום, ינשופי לילה</item>
+    </string-array>
 </resources>

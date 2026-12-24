@@ -147,4 +147,36 @@ public class ForkLogicTest {
         assertEquals("A & B & C", GreetingNames.order("A & B & C", true));
         assertEquals(" & B", GreetingNames.order(" & B", true));
     }
+
+    @Test public void christmasAndNewYearHaveTheirOwnGreeting() {
+        assertEquals(Greetings.NONE, Greetings.special(java.time.LocalDate.of(2026, 12, 24), 16));
+        assertEquals(Greetings.CHRISTMAS_EVE, Greetings.special(java.time.LocalDate.of(2026, 12, 24), 17));
+        assertEquals(Greetings.CHRISTMAS, Greetings.special(java.time.LocalDate.of(2026, 12, 25), 8));
+        assertEquals(Greetings.NEW_YEARS_EVE, Greetings.special(java.time.LocalDate.of(2026, 12, 31), 20));
+        assertEquals(Greetings.NEW_YEAR, Greetings.special(java.time.LocalDate.of(2027, 1, 1), 0));
+        assertEquals(Greetings.NONE, Greetings.special(java.time.LocalDate.of(2027, 1, 2), 12));
+    }
+
+    @Test public void aDrawPicksAVariantAndKeepsIt() {
+        String[] v = {"Bonjour", "Coucou", "Salut"};
+        assertEquals("Coucou", Greetings.pick(v, 1));
+        assertEquals("Coucou", Greetings.pick(v, 4));
+        assertEquals("Bonjour", Greetings.pick(v, -3));
+        assertNull(Greetings.pick(new String[0], 2));
+        assertTrue(Greetings.varied("fr"));
+        assertFalse(Greetings.varied("de"));
+    }
+
+    @Test public void twoCardsInARowNeverGetTheSameEffect() {
+        for (int last = -1; last < HeroMotion.EFFECTS; last++) {
+            java.util.Set<Integer> seen = new java.util.HashSet<>();
+            for (int draw = 0; draw < 50; draw++) {
+                int e = HeroMotion.nextEffect(last, draw);
+                assertTrue(e >= 0 && e < HeroMotion.EFFECTS);
+                assertTrue(e != last);
+                seen.add(e);
+            }
+            assertEquals(last < 0 ? HeroMotion.EFFECTS : HeroMotion.EFFECTS - 1, seen.size());
+        }
+    }
 }

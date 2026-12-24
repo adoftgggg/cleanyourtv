@@ -9,57 +9,82 @@ import android.graphics.LinearGradient;
 import android.graphics.Matrix;
 import android.graphics.Paint;
 import android.graphics.PixelFormat;
+import android.graphics.RadialGradient;
 import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.Shader;
+import android.graphics.SweepGradient;
 import android.graphics.drawable.Drawable;
 import android.view.View;
 import android.view.animation.DecelerateInterpolator;
 
+import java.util.Random;
+
 /**
- * The hero card's life on Home: each new card gets a light sweep across it, then drifts slowly towards the viewer (2%
- * larger and a few pixels higher over six seconds) and comes to rest. Nothing moves once it rests: a breath that never
- * stopped drew 60 frames a second and took 28% of the Xiaomi box's CPU with Home idle; this costs those six seconds
- * after a move and nothing after. Only view properties move (RenderNode scale and translation) and one gradient band is
- * drawn, so no frame re-records the card itself.
+ * The hero card's life on Home: each new card gets one light effect, drawn at random among six (a band sweeping across
+ * it in one of four directions, a ring of light opening from its centre, or a glint running once round its edge), then
+ * drifts slowly towards the viewer (2% larger and a few pixels up, left or right, over six seconds) and comes to rest.
+ * Nothing moves once it rests: a breath that never stopped drew 60 frames a second and took 28% of the Xiaomi box's CPU
+ * with Home idle; this costs those six seconds after a move and nothing after. Only view properties move (RenderNode
+ * scale and translation) and one gradient is drawn, so no frame re-records the card itself.
  */
 final class HeroMotion {
     private static final long DRIFT_MS = 6000;
     private static final float DRIFT_SCALE = 1.02f;
-    private static final long SHINE_MS = 1100;
 
-    private final float lift;
+    /** The effects, in Shine.mode order: four sweeps (angle in degrees, screen y down), the ring and the rim glint. */
+    static final int SWEEP_UP_RIGHT = 0, SWEEP_DOWN_LEFT = 1, SWEEP_DOWN = 2, SWEEP_LEFT = 3, RING = 4, RIM = 5;
+    static final int EFFECTS = 6;
+    private static final float[] SWEEP_ANGLES = {-30f, 150f, 80f, 195f};
+
+    private final float density;
+    private final Random random = new Random();
+    private int lastEffect = -1;
     private ValueAnimator shine;
 
     HeroMotion(float density) {
-        this.lift = -5 * density;
+        this.density = density;
     }
 
-    /** The card has settled from its entrance: drift towards the viewer, once. */
+    /** An effect other than the last one, so two cards in a row never get the same. */
+    static int nextEffect(int last, int draw) {
+        int e = Math.floorMod(draw, EFFECTS - (last >= 0 ? 1 : 0));
+        return last >= 0 && e >= last ? e + 1 : e;
+    }
+
+    /** The card has settled from its entrance: drift towards the viewer, once, up or a little to one side. */
     void drift(View card) {
-        card.animate().scaleX(DRIFT_SCALE).scaleY(DRIFT_SCALE).translationY(lift).setDuration(DRIFT_MS)
+        float x = 0f, y = -5 * density;
+        switch (random.nextInt(3)) {
+            case 1: x = -4 * density; y = -3 * density; break;
+            case 2: x = 4 * density; y = -3 * density; break;
+            default: break;
+        }
+        card.animate().scaleX(DRIFT_SCALE).scaleY(DRIFT_SCALE).translationX(x).translationY(y).setDuration(DRIFT_MS)
                 .setInterpolator(new DecelerateInterpolator(1.6f)).start();
     }
 
-    /** The card went or Home was left: the sweep ends where it is. */
+    /** The card went or Home was left: the effect ends where it is. */
     void pause() {
         if (shine != null) shine.end();
     }
 
-    /** A new card arrived: sweep a soft light across it, once, after delayMs. */
+    /** A new card arrived: play one light effect across it, once, after delayMs. */
     void shine(View card, int pad, float radius, long delayMs) {
         if (shine != null) shine.end();
-        Shine band = new Shine(pad, radius);
-        card.setForeground(band);
+        int effect = nextEffect(lastEffect, random.nextInt(Integer.MAX_VALUE));
+        lastEffect = effect;
+        Shine light = new Shine(effect, pad, radius, density);
+        card.setForeground(light);
         shine = ValueAnimator.ofFloat(0f, 1f);
         shine.setStartDelay(delayMs);
-        shine.setDuration(SHINE_MS);
-        shine.setInterpolator(new DecelerateInterpolator(1.4f));
-        shine.addUpdateListener(a -> band.at((float) a.getAnimatedValue()));
+        shine.setDuration(effect == RIM ? 1500 : effect == RING ? 1000 : 1100);
+        shine.setInterpolator(new DecelerateInterpolator(effect == RIM ? 1f : 1.4f));
+        shine.addUpdateListener(a -> light.at((float) a.getAnimatedValue()));
         shine.addListener(new AnimatorListenerAdapter() {
             @Override
             public void onAnimationEnd(Animator a) {
-                if (card.getForeground() == band) card.setForeground(null);
+                if (card.getForeground() == light) card.setForeground(null);
             }
         });
         shine.start();
@@ -71,19 +96,24 @@ final class HeroMotion {
         shine = null;
     }
 
-    /** A diagonal band of white light inside the card's rounded rectangle; at(t) moves it from left to right. */
+    /** One light effect inside the card's rounded rectangle (the bitmap's shadow pad around it); at(t) plays it. */
     private static final class Shine extends Drawable {
-        private final int pad;
-        private final float radius;
+        private static final int PEAK = 0x66;
+        private final int mode, pad;
+        private final float radius, density;
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Matrix matrix = new Matrix();
         private final RectF card = new RectF();
-        private LinearGradient gradient;
+        private Shader shader;
+        /** Sweep: where the band starts and ends along its direction, and its width. */
+        private float from, to, band;
         private float t = -1f;
 
-        Shine(int pad, float radius) {
+        Shine(int mode, int pad, float radius, float density) {
+            this.mode = mode;
             this.pad = pad;
             this.radius = radius;
+            this.density = density;
         }
 
         void at(float t) {
@@ -94,20 +124,60 @@ final class HeroMotion {
         @Override
         protected void onBoundsChange(Rect b) {
             card.set(b.left + pad, b.top + pad, b.right - pad, b.bottom - pad);
-            float w = Math.max(1f, card.width() * 0.35f);
-            // The band, before it is moved: a soft white peak, tilted by its own length across the card's height.
-            gradient = new LinearGradient(0, 0, w, -card.height() * 0.5f,
-                    new int[] {0x00FFFFFF, 0x66FFFFFF, 0x00FFFFFF}, new float[] {0f, 0.5f, 1f}, Shader.TileMode.CLAMP);
-            paint.setShader(gradient);
+            float cx = card.centerX(), cy = card.centerY();
+            paint.setStyle(Paint.Style.FILL);
+            paint.setStrokeWidth(0f);
+            if (mode < RING) {
+                // A band across the card, perpendicular to its direction: its coordinate along the direction is
+                // p.d - s, so it runs from the card's nearest corner (minus the band) to its farthest.
+                band = Math.max(1f, Math.min(card.width(), card.height()) * 0.55f);
+                double a = Math.toRadians(SWEEP_ANGLES[mode]);
+                float dx = (float) Math.cos(a), dy = (float) Math.sin(a);
+                float[] p = {card.left * dx + card.top * dy, card.right * dx + card.top * dy,
+                        card.left * dx + card.bottom * dy, card.right * dx + card.bottom * dy};
+                from = Math.min(Math.min(p[0], p[1]), Math.min(p[2], p[3])) - band;
+                to = Math.max(Math.max(p[0], p[1]), Math.max(p[2], p[3]));
+                shader = new LinearGradient(0, 0, band, 0, new int[] {0x00FFFFFF, PEAK << 24 | 0xFFFFFF, 0x00FFFFFF},
+                        new float[] {0f, 0.5f, 1f}, Shader.TileMode.CLAMP);
+            } else if (mode == RING) {
+                float r = (float) Math.hypot(card.width(), card.height()) / 2f;
+                shader = new RadialGradient(cx, cy, Math.max(1f, r), new int[] {0x00FFFFFF, 0x00FFFFFF,
+                        PEAK << 24 | 0xFFFFFF, 0x00FFFFFF}, new float[] {0f, 0.62f, 0.8f, 1f}, Shader.TileMode.CLAMP);
+            } else {
+                // A short bright arc of the rim, turning once round the card.
+                shader = new SweepGradient(cx, cy, new int[] {0x00FFFFFF, 0x00FFFFFF, 0xCCFFFFFF, 0x00FFFFFF},
+                        new float[] {0f, 0.82f, 0.95f, 1f});
+                paint.setStyle(Paint.Style.STROKE);
+                paint.setStrokeWidth(3 * density);
+            }
+            paint.setShader(shader);
         }
 
         @Override
         public void draw(Canvas canvas) {
-            if (gradient == null || t < 0f || t >= 1f) return;
-            float w = card.width() * 0.35f;
-            matrix.setTranslate(card.left - w + t * (card.width() + 2 * w), card.top);
-            gradient.setLocalMatrix(matrix);
-            canvas.drawRoundRect(card, radius, radius, paint);
+            if (shader == null || t < 0f || t >= 1f) return;
+            float cx = card.centerX(), cy = card.centerY();
+            if (mode < RING) {
+                matrix.setTranslate(from + t * (to - from), 0f);
+                matrix.postRotate(SWEEP_ANGLES[mode]);
+                paint.setAlpha(255);
+            } else if (mode == RING) {
+                // The ring opens from the centre to past the corners and fades as it goes.
+                float s = 0.25f + 1.1f * t;
+                matrix.setScale(s, s, cx, cy);
+                paint.setAlpha(Math.round(255 * (1f - t)));
+            } else {
+                matrix.setRotate(-90f + 360f * t, cx, cy);
+                paint.setAlpha(Math.round(255 * Math.min(1f, (1f - t) * 4f)));
+            }
+            shader.setLocalMatrix(matrix);
+            if (mode == RIM) {
+                float in = paint.getStrokeWidth() / 2f;
+                canvas.drawRoundRect(card.left + in, card.top + in, card.right - in, card.bottom - in,
+                        radius - in, radius - in, paint);
+            } else {
+                canvas.drawRoundRect(card, radius, radius, paint);
+            }
         }
 
         @Override

@@ -159,4 +159,34 @@
     <string name="settings_reset_help">Revient à l\'apparence, au mode nuit et à l\'horloge du thème. La ville de la météo et l\'ordre des applis restent.</string>
     <string name="settings_reset_none">Rien à réinitialiser</string>
     <string name="open_on_start_help">Une appli qui s\'ouvre toute seule au démarrage du téléviseur.</string>
+    <string name="greeting_christmas_eve">Joyeux réveillon</string>
+    <string name="greeting_christmas">Joyeux Noël</string>
+    <string name="greeting_new_years_eve">Bon réveillon</string>
+    <string name="greeting_new_year">Bonne année</string>
+    <string name="date_format_year">EEEE d MMMM yyyy</string>
+    <string-array name="greetings_morning">
+        <item>Bonjour</item>
+        <item>Bien le bonjour</item>
+        <item>Belle journée</item>
+        <item>Coucou</item>
+        <item>Bon matin</item>
+    </string-array>
+    <string-array name="greetings_afternoon">
+        <item>Bon après-midi</item>
+        <item>Bonjour</item>
+        <item>Coucou</item>
+        <item>Salut</item>
+        <item>Bel après-midi</item>
+    </string-array>
+    <string-array name="greetings_evening">
+        <item>Bonsoir</item>
+        <item>Bonne soirée</item>
+        <item>Belle soirée</item>
+        <item>Coucou</item>
+    </string-array>
+    <string-array name="greetings_night">
+        <item>Bonne nuit</item>
+        <item>Douce nuit</item>
+        <item>Bonsoir les noctambules</item>
+    </string-array>
 </resources>
