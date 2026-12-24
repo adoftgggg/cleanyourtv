@@ -990,6 +990,21 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         btnWifi.setOnKeyListener(pillKeys);
         btnVpn.setOnKeyListener(pillKeys);
         btnSettings.setOnKeyListener(pillKeys);
+        // This fork: the TV's own settings get a gear of their own, and Launcher settings shrinks to a round icon
+        // beside it, still the last button on the right.
+        View btnBoxSettings = findViewById(R.id.btnBoxSettings);
+        if (btnBoxSettings != null && launcherSettingsButton && !cfg.topMenu) {
+            btnBoxSettings.setVisibility(View.VISIBLE);
+            btnBoxSettings.setOnClickListener(v -> open(systemIntent(Settings.ACTION_SETTINGS)));
+            btnBoxSettings.setOnKeyListener(pillKeys);
+            if (!iconOnlyButtons) makeIconOnly((TextView) btnSettings);
+            // Only one of Wi-Fi, the gear and the launcher button shows its name: the one with focus, else Wi-Fi.
+            folding = new TextView[] {btnWifi, (TextView) btnBoxSettings, (TextView) btnSettings};
+            foldLabels = new CharSequence[] {null, getString(R.string.settings), getString(R.string.launcher_settings)};
+            View.OnFocusChangeListener fold = (v, focused) -> handler.post(() -> unfoldPill(true));
+            for (TextView pill : folding) pill.setOnFocusChangeListener(fold);
+            unfoldPill(false);
+        }
         btnReorder.setOnKeyListener(pillKeys);
         btnLibraryTop.setOnKeyListener(pillKeys);
         for (View button : topAppButtons) button.setOnKeyListener(pillKeys);
@@ -3440,6 +3455,53 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                 btnWifi.setCompoundDrawableTintList(tint);
             }
         }
+    }
+
+    /** This fork: the top-bar pills that fold to an icon, and the names the two settings pills unfold to. */
+    private TextView[] folding;
+    private CharSequence[] foldLabels;
+    private TextView unfolded;
+
+    /**
+     * Unfolds the focused pill among Wi-Fi, the TV's settings and Launcher settings to its name, and folds the others to
+     * their icon; with none focused, Wi-Fi shows its name. The pills slide to their new widths together.
+     */
+    private void unfoldPill(boolean animate) {
+        if (folding == null || isDestroyed()) return;
+        View focus = getCurrentFocus();
+        TextView open = btnWifi.getVisibility() == View.VISIBLE ? btnWifi : null;
+        for (TextView pill : folding) if (pill == focus) open = pill;
+        if (open == unfolded) return;
+        if (animate && animations && !reducedMotion) {
+            android.transition.ChangeBounds slide = new android.transition.ChangeBounds();
+            slide.setResizeClip(true);   // the name is cut by the pill's edge while it grows, never drawn past it
+            slide.setDuration(260);
+            slide.setInterpolator(new android.view.animation.DecelerateInterpolator(1.5f));
+            android.transition.TransitionManager.beginDelayedTransition(findViewById(R.id.topButtons), slide);
+        }
+        for (int i = 0; i < folding.length; i++) {
+            TextView pill = folding[i];
+            if (pill == open) {
+                CharSequence name = pill != btnWifi ? foldLabels[i]
+                        : !TextUtils.isEmpty(btnWifi.getText()) ? btnWifi.getText() : btnWifi.getContentDescription();
+                if (pill == btnWifi) wifiIconOnly = false;
+                pill.setText(name);
+                pill.setContentDescription(null);
+                int start = Math.round(16 * density), end = Math.round(20 * density);
+                pill.setPaddingRelative(start, 0, end, 0);
+                pill.setCompoundDrawablePadding(Math.round(9 * density));
+                pill.getLayoutParams().width = ViewGroup.LayoutParams.WRAP_CONTENT;
+                if (pill == btnWifi) pill.setMaxWidth(Math.round(180 * density));
+            } else if (pill.getText() != null && pill.getText().length() > 0 || pill.getLayoutParams().width != Math.round(42 * density)) {
+                if (pill == btnWifi) wifiIconOnly = true;   // network updates then keep its name in the description
+                CharSequence name = pill != btnWifi ? foldLabels[i]
+                        : !TextUtils.isEmpty(pill.getText()) ? pill.getText() : pill.getContentDescription();
+                makeIconOnly(pill);
+                pill.setContentDescription(name);   // talkback still says what the icon is
+            }
+            pill.requestLayout();
+        }
+        unfolded = open;
     }
 
     /** config.xml icon_only_buttons. */
