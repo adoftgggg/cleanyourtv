@@ -2077,7 +2077,11 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             springY.animateToFinalPosition(y - glassScrollShift);
         }
         View item = (View) card.getParent();
-        if (dockRow && (singleRow || position < COLUMNS)) {
+        // This fork: with the band above the dock, every row takes the dock's place in turn, under the band, which
+        // follows the focused app; the rows that move up are cut off just under the band.
+        boolean bandRows = dockRow && !singleRow && heroBanner != null && !reordering;
+        if (bandRows) clipRowsUnderBand();
+        if (dockRow && (singleRow || position < COLUMNS || bandRows)) {
             // Dock: park it at the bottom of the screen and show the top shelf for this app. In a single row
             // every tile is in the dock's row, which never scrolls vertically.
             int decoratedTop = item.getTop() - (int) (6 * density);
@@ -2090,6 +2094,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                 else grid.smoothScrollBy(0, dy);
             }
             showHero(position, scroll ? r.top - dy : r.top);
+            if (bandRows) showRowDots(position, (scroll ? r.top - dy : r.top) + r.height() / 2f);
         } else {
             // Below the dock (or in a plain grid) the glow follows the tile without the big name; letting it
             // fade out left the grid on plain black.
@@ -2288,21 +2293,55 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             return;
         }
         int screenW = root.getWidth() > 0 ? root.getWidth() : getResources().getDisplayMetrics().widthPixels;
-        // The room: under the top buttons, above the dock with a gap; the card at most 80% of its height and a third of
-        // the screen wide, on the side away from the shelf's name and as far from the edge as the name is.
-        heroRoomTop = Math.round(112 * density);
-        heroRoomH = Math.round(dockTopInRoot - 16 * density) - heroRoomTop;
+        // The room: the whole band between the clock's block and the app's name above the dock (where showHero puts
+        // it), as wide as the screen less the name's margin on each side, so the band sits centred.
         Rect name = new Rect(0, 0, heroName.getWidth(), heroName.getHeight());
         root.offsetDescendantRectToMyCoords(heroName, name);
         boolean rtl = getResources().getBoolean(R.bool.rtl_menu_bar);
         int inset = rtl ? screenW - name.right : name.left;
         heroInset = inset > 0 && inset < screenW / 4 ? inset : Math.round(60 * density);
-        heroBanners.setRoom(Math.round(screenW * 0.32f), Math.round(heroRoomH * 0.8f));
+        View header = findViewById(R.id.leftBlock);
+        Rect head = new Rect(0, 0, header != null ? header.getWidth() : 0, header != null ? header.getHeight() : 0);
+        if (header != null) root.offsetDescendantRectToMyCoords(header, head);
+        heroRoomTop = Math.max(Math.round(96 * density), head.bottom + Math.round(20 * density));
+        // Down to just above the dock: the app's name is in the band itself, so the shelf's own name stays hidden.
+        heroRoomH = Math.max(Math.round(110 * density), Math.round(dockTopInRoot - 26 * density) - heroRoomTop);
+        heroBanners.setRoom(screenW - 2 * heroInset, heroRoomH);
         heroBannerWanted = key;
-        heroBanners.request(key, component);
+        heroBanners.request(key, component, adapter.labelAt(position));
         for (int i = 0, n = Math.min(COLUMNS, adapter.appCount()); i < n; i++) {
-            if (i != position) heroBanners.request(adapter.keyAt(i), adapter.bannerComponentAt(i));
+            if (i != position) heroBanners.request(adapter.keyAt(i), adapter.bannerComponentAt(i), adapter.labelAt(i));
         }
+    }
+
+    private final Rect rowClip = new Rect();
+    private RowDots rowDots;
+
+    /** The dots at the right edge, level with the focused row: which row of how many, and chevrons where more lie. */
+    private void showRowDots(int position, float rowCenterY) {
+        if (rowDots == null) {
+            rowDots = new RowDots(this, getColor(R.color.ui_text));
+            int h = Math.round(300 * density);
+            FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(Math.round(28 * density), h,
+                    getResources().getBoolean(R.bool.rtl_menu_bar) ? Gravity.START | Gravity.TOP : Gravity.END | Gravity.TOP);
+            lp.setMarginEnd(Math.round(22 * density));
+            lp.setMarginStart(Math.round(22 * density));
+            root.addView(rowDots, lp);
+        }
+        int apps = adapter.appCount();
+        int rows = (apps + COLUMNS - 1) / COLUMNS;
+        rowDots.set(rows, Math.min(rows - 1, position / COLUMNS));
+        float y = rowCenterY - rowDots.getLayoutParams().height / 2f;
+        if (animations && !reducedMotion && rowDots.getY() != 0f) rowDots.animate().y(y).setDuration(220).start();
+        else rowDots.setY(y);
+    }
+
+    /** Rows scrolled above the dock's place are cut off under the band, leaving room for the focus zoom. */
+    private void clipRowsUnderBand() {
+        int top = Math.max(0, grid.getPaddingTop() - Math.round(16 * density));
+        if (rowClip.top == top && rowClip.right == grid.getWidth() && rowClip.bottom == grid.getHeight()) return;
+        rowClip.set(0, top, grid.getWidth(), grid.getHeight());
+        grid.setClipBounds(rowClip);
     }
 
     /** HeroBanner has this app's banner: if it is still the one wanted, fade it in over the one on screen. */
@@ -2314,6 +2353,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         }
         boolean animate = animations && !reducedMotion;
         heroBackdrop.setVisibility(View.VISIBLE);
+        heroName.setVisibility(View.INVISIBLE);   // the band carries the app's name
         heroBanner.animate().cancel();
         if (key.equals(heroBannerKey)) {   // back to the same app: no swap, only bring it back
             if (!animate) heroBanner.setAlpha(BACKDROP_ALPHA);
@@ -2345,7 +2385,10 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                 out.setImageDrawable(null);
                 out.setForeground(null);
             }).start();
-            if (heroMotion != null) heroMotion.shine(in, heroBanners.style().pad, heroBanners.style().radius, 260);
+            if (heroMotion != null) {
+                int pad = heroBanners.style().pad;
+                heroMotion.shine(in, pad, pad, heroBanners.style().radius, 260);
+            }
         }
         heroBanner = in;
         heroBannerNext = out;
@@ -2366,15 +2409,17 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         view.setLayoutParams(lp);
     }
 
-    /** The card's look in this appearance: rounded like the tiles, a soft shadow, a rim that keeps its edge. */
+    /** The band's look in this appearance: rounded like the tiles, a soft shadow, a rim that keeps its edge. */
     private HeroBanner.Style heroCardStyle() {
-        return new HeroBanner.Style(20 * density, Math.round(32 * density), 22 * density, 9 * density,
-                getColor(R.color.hero_card_shadow), getColor(R.color.hero_card_fill), getColor(R.color.hero_card_rim));
+        return new HeroBanner.Style(0f, 0, 18 * density, 8 * density,
+                getColor(R.color.hero_card_shadow), getColor(R.color.hero_card_fill), getColor(R.color.hero_card_rim),
+                20 * density, getColor(R.color.hero_band_veil));
     }
 
     /** Fades the banner out but keeps it, so coming back to the same app only fades it in again. */
     private void fadeOutHeroBanner() {
         heroBannerWanted = null;
+        heroName.setVisibility(View.VISIBLE);
         if (heroMotion != null) heroMotion.pause();
         if (heroBanner == null || heroBackdrop.getVisibility() != View.VISIBLE) return;
         if (!animations || reducedMotion) {
@@ -2391,6 +2436,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
 
     private void hideHeroBanner() {
         heroBannerWanted = null;
+        heroName.setVisibility(View.VISIBLE);
         if (heroMotion != null) heroMotion.pause();
         if (heroBanner == null) return;
         heroBanner.animate().cancel();

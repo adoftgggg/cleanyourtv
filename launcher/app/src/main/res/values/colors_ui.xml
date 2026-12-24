@@ -17,6 +17,7 @@
     <color name="hero_card_shadow">#D9000000</color>
     <color name="hero_card_fill">#FF1C2026</color>
     <color name="hero_card_rim">#2EFFFFFF</color>
+    <color name="hero_band_veil">#47000000</color>
     <!-- Top buttons (pill_bg, pill_text) -->
     <color name="pill_fill_top">#2EFFFFFF</color>
     <color name="pill_fill_bottom">#14FFFFFF</color>
