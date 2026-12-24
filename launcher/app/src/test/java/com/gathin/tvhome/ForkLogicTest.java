@@ -180,6 +180,17 @@ public class ForkLogicTest {
         }
     }
 
+    @Test public void theWeatherShowsTodayThenTomorrowFromSixPm() {
+        java.time.LocalDate d = java.time.LocalDate.of(2026, 12, 24);
+        assertEquals(0, HomeWeather.forecastIndex(d, d, 9));
+        assertEquals(1, HomeWeather.forecastIndex(d, d, 18));
+        // read before midnight: its second day is today, and it has no tomorrow
+        assertEquals(1, HomeWeather.forecastIndex(d, d.plusDays(1), 0));
+        assertEquals(-1, HomeWeather.forecastIndex(d, d.plusDays(1), 19));
+        assertEquals(-1, HomeWeather.forecastIndex(d, d.plusDays(2), 9));
+        assertEquals(-1, HomeWeather.forecastIndex(null, d, 9));
+    }
+
     @Test public void theFamilysDaysAreReadFromTheirFile() {
         java.util.List<Celebrations.Day> days = Celebrations.parse(
                 "# nos dates\n14/03 | Joyeux anniversaire A\n07/09\tJoyeux anniversaire B\n12 | Mois\nbad line\n31/13 | no\n");

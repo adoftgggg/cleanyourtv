@@ -131,14 +131,49 @@ final class HomeWeather {
         if (city(ctx).isEmpty()) return "";
         if (!fresh(cache.getLong("at_ms", 0), System.currentTimeMillis())) return "";
         int temp = (int) Math.round(Double.longBitsToDouble(cache.getLong("temp_c", 0)));
-        return temp + "°  ·  " + ctx.getString(sky(cache.getInt("code", 3), cache.getBoolean("day", true)))
+        String now = temp + "°  ·  " + ctx.getString(sky(cache.getInt("code", 3), cache.getBoolean("day", true)))
                 + "  ·  " + city(ctx);   // where it is: "5°  ·  Fog  ·  Paris"
+        String day = daily(java.time.LocalDate.now(), java.time.LocalTime.now().getHour());
+        return day.isEmpty() ? now : now + "  ·  " + day;
+    }
+
+    /** From 18:00, tomorrow's forecast is the useful one; before, today's low and high. */
+    static final int TOMORROW_FROM_HOUR = 18;
+
+    /**
+     * Which of the two forecast days to show: 0 today, 1 tomorrow, -1 none. firstDay is the reading's first day
+     * (Open-Meteo's daily.time[0], in the city's time zone): a reading taken before midnight has today as its second.
+     */
+    static int forecastIndex(java.time.LocalDate firstDay, java.time.LocalDate today, int hour) {
+        if (firstDay == null) return -1;
+        int todayIndex = firstDay.equals(today) ? 0 : firstDay.plusDays(1).equals(today) ? 1 : -1;
+        if (todayIndex < 0) return -1;
+        if (hour >= TOMORROW_FROM_HOUR) return todayIndex == 0 ? 1 : -1;
+        return todayIndex;
+    }
+
+    /** "2°/9°", or "Tomorrow 3°/10°  ·  Rain" from 18:00; empty without a daily forecast. */
+    private String daily(java.time.LocalDate today, int hour) {
+        java.time.LocalDate first;
+        try {
+            first = java.time.LocalDate.parse(cache.getString("daily_day", ""));
+        } catch (Exception e) {
+            return "";
+        }
+        int i = forecastIndex(first, today, hour);
+        if (i < 0 || !cache.contains("max_" + i)) return "";
+        String range = Math.round(Double.longBitsToDouble(cache.getLong("min_" + i, 0))) + "°/"
+                + Math.round(Double.longBitsToDouble(cache.getLong("max_" + i, 0))) + "°";
+        if (hour < TOMORROW_FROM_HOUR) return range;
+        return ctx.getString(R.string.weather_tomorrow, range) + "  ·  " + ctx.getString(sky(cache.getInt("dcode_" + i, 3), true));
     }
 
     private void refresh() {
         main.removeCallbacks(tick);
         if (!running || city(ctx).isEmpty()) return;
-        long wait = waitMs(cache.getLong("at_ms", 0), cache.getLong("failed_ms", 0), System.currentTimeMillis());
+        // A reading from before the daily forecast was asked for is fetched again now, not in half an hour.
+        long at = cache.contains("daily_day") ? cache.getLong("at_ms", 0) : 0;
+        long wait = waitMs(at, cache.getLong("failed_ms", 0), System.currentTimeMillis());
         if (wait > 0) {
             main.postDelayed(tick, wait);
             return;
@@ -152,9 +187,24 @@ final class HomeWeather {
                 boolean ok;
                 try {
                     String where = String.format(Locale.ROOT, "latitude=%.4f&longitude=%.4f", lat, lon);
-                    JSONObject current = get("https://api.open-meteo.com/v1/forecast?" + where
-                            + "&current=temperature_2m,weather_code,is_day&timezone=auto").getJSONObject("current");
-                    cache.edit().putLong("at_ms", System.currentTimeMillis())
+                    JSONObject reply = get("https://api.open-meteo.com/v1/forecast?" + where
+                            + "&current=temperature_2m,weather_code,is_day"
+                            + "&daily=temperature_2m_min,temperature_2m_max,weather_code&forecast_days=2&timezone=auto");
+                    JSONObject current = reply.getJSONObject("current");
+                    SharedPreferences.Editor edit = cache.edit();
+                    JSONObject daily = reply.optJSONObject("daily");
+                    if (daily != null && daily.optJSONArray("time") != null) {
+                        JSONArray days = daily.getJSONArray("time");
+                        edit.putString("daily_day", days.getString(0));
+                        for (int i = 0; i < Math.min(2, days.length()); i++) {
+                            edit.putLong("min_" + i, Double.doubleToLongBits(daily.getJSONArray("temperature_2m_min").getDouble(i)))
+                                    .putLong("max_" + i, Double.doubleToLongBits(daily.getJSONArray("temperature_2m_max").getDouble(i)))
+                                    .putInt("dcode_" + i, daily.getJSONArray("weather_code").getInt(i));
+                        }
+                    } else {
+                        edit.putString("daily_day", "");   // asked and none given: not asked again at once
+                    }
+                    edit.putLong("at_ms", System.currentTimeMillis())
                             .putLong("temp_c", Double.doubleToLongBits(current.getDouble("temperature_2m")))
                             .putInt("code", current.getInt("weather_code")).putBoolean("day", current.getInt("is_day") == 1)
                             .remove("failed_ms").commit();

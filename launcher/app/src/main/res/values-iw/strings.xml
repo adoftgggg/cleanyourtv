@@ -230,4 +230,5 @@
         <item>חלומות פז</item>
         <item>שלום, ינשופי לילה</item>
     </string-array>
+    <string name="weather_tomorrow">מחר %1$s</string>
 </resources>

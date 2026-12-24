@@ -155,7 +155,9 @@ the launcher: `adb push celebrations.txt /data/local/tmp/c.txt`, then
 `adb shell "content write --uri content://com.gathin.tvhome.theme/celebrations.txt < /data/local/tmp/c.txt"`.
 It is read again on every return to Home.
 
-**The weather line** names the place as well: "5° · Fog · Paris".
+**The weather line** names the place, then the day's low and high: "5° · Fog · Paris · 2°/9°". From 18:00 it
+gives tomorrow's instead: "... · Tomorrow 3°/10° · Rain". The same Open-Meteo request brings both, at most every
+30 minutes while Home is on screen.
 
 **Change the default home:** Launcher settings and the optional Default-home tile
 (`show_home_settings_shortcut`) open Android's home picker. Choose the original launcher to stop using
