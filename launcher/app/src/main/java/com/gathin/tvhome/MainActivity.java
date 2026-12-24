@@ -238,6 +238,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     private String greetingName = "";
     /** Whether the two names of greeting_name ("A & B") are said the other way round this time. */
     private boolean namesSwapped;
+    private int greetingDraw;
     private final java.util.Random nameOrder = new java.util.Random();
     /** Optional time-of-day backdrop (config.xml, sky_intensity); 0 keeps it hidden. */
     private SkyView sky;
@@ -473,9 +474,10 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     private final Runnable minuteTick = new Runnable() {
         @Override
         public void run() {
-            // Auto appearance: the sun rose or set while Home is on screen.
+            // Auto appearance: the sun rose or set while Home is on screen. A veil of the new background fades in
+            // over Home, which rebuilds under it, and the new Home fades in from under it (revealAfterAppearanceChange).
             if (Appearance.light(MainActivity.this) != lightAppearance) {
-                recreate();
+                veilThenRecreate();
                 return;
             }
             updateGreeting();
@@ -498,6 +500,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
+        revealAfterAppearanceChange();
         density = getResources().getDisplayMetrics().density;
         // config.xml, overlaid by config.json from a pushed theme (see Config and tools/theme.sh).
         Config cfg = Config.load(this);
@@ -1172,13 +1175,15 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             recreate();
             return;
         }
-        // Auto appearance: the sun rose or set while Home was in the background.
+        // Auto appearance: the sun rose or set while Home was in the background (or Launcher settings changed it).
         if (Appearance.light(this) != lightAppearance) {
+            pendingVeilColor = otherAppearanceBackground();
             recreate();
             return;
         }
         // "Olivier & Eugénie" one time, "Eugénie & Olivier" another: drawn on each return to Home.
         namesSwapped = nameOrder.nextBoolean();
+        greetingDraw = nameOrder.nextInt(Integer.MAX_VALUE);   // which "Bonjour" this time (Greetings)
         // Something changed in Launcher settings: rebuild with it, however the settings were left. Only Back
         // delivered their RESULT_OK; Home (the remote's button) clears them off this task and the result comes
         // back cancelled, so a new wallpaper or layout waited for the next process start.
@@ -1234,6 +1239,51 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                 handler.postDelayed(this::playPetalShower, 450);
             }
         }
+    }
+
+    /** The colour the next Home fades in from after a light or dark change; 0 when none is pending. */
+    private static int pendingVeilColor;
+    private static final long VEIL_MS = 650;
+
+    /** home_background in the appearance this Home is not in: what the rebuilt Home will stand on. */
+    private int otherAppearanceBackground() {
+        android.content.res.Configuration c = new android.content.res.Configuration(getResources().getConfiguration());
+        c.uiMode = (c.uiMode & ~android.content.res.Configuration.UI_MODE_NIGHT_MASK) | (lightAppearance
+                ? android.content.res.Configuration.UI_MODE_NIGHT_YES : android.content.res.Configuration.UI_MODE_NIGHT_NO);
+        return createConfigurationContext(c).getColor(R.color.home_background) | 0xFF000000;
+    }
+
+    /** Fades a veil of the other appearance's background over Home, then rebuilds Home under it. */
+    private void veilThenRecreate() {
+        int color = otherAppearanceBackground();
+        if (!animations || reducedMotion) {
+            recreate();
+            return;
+        }
+        View veil = new View(this);
+        veil.setBackgroundColor(color);
+        veil.setAlpha(0f);
+        ((ViewGroup) getWindow().getDecorView()).addView(veil, new ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        veil.animate().alpha(1f).setDuration(VEIL_MS).withEndAction(() -> {
+            if (isFinishing() || isDestroyed()) return;
+            pendingVeilColor = color;
+            recreate();
+        }).start();
+    }
+
+    /** A Home rebuilt for a light or dark change starts under the veil and fades in from it once drawn. */
+    private void revealAfterAppearanceChange() {
+        int color = pendingVeilColor;
+        pendingVeilColor = 0;
+        if (color == 0) return;
+        View veil = new View(this);
+        veil.setBackgroundColor(color);
+        ViewGroup decor = (ViewGroup) getWindow().getDecorView();
+        decor.addView(veil, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT));
+        veil.animate().alpha(0f).setStartDelay(120).setDuration(VEIL_MS)
+                .withEndAction(() -> decor.removeView(veil)).start();
     }
 
     /** Launcher settings' change count (Config.SETTINGS_REVISION_KEY); onResume rebuilds Home when it moved. */
@@ -2251,6 +2301,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             in.setAlpha(BACKDROP_ALPHA);
             in.setScaleX(1f);
             in.setScaleY(1f);
+            in.setTranslationX(0f);
             in.setTranslationY(0f);
             out.setAlpha(0f);
             out.setImageDrawable(null);
@@ -2258,6 +2309,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             // A crossfade with the new card settling from 96%: never a gap, each view fades alone, no offscreen layer.
             in.setScaleX(0.96f);
             in.setScaleY(0.96f);
+            in.setTranslationX(0f);
             in.setTranslationY(0f);
             in.animate().alpha(BACKDROP_ALPHA).scaleX(1f).scaleY(1f).setDuration(320)
                     .setInterpolator(new android.view.animation.DecelerateInterpolator())
@@ -3101,8 +3153,9 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             greeting.setText(festiveGreeting);
             greeting.setTextColor(liftTowardsWhite(festival.accentColor(), 0.25f));
         } else {
-            greeting.setText(greetingName.isEmpty() ? getString(res)
-                    : getString(R.string.greeting_with_name, getString(res), GreetingNames.order(greetingName, namesSwapped)));
+            String word = Greetings.word(getResources(), lang, res, LocalDate.now(), hour, greetingDraw);
+            greeting.setText(greetingName.isEmpty() ? word
+                    : getString(R.string.greeting_with_name, word, GreetingNames.order(greetingName, namesSwapped)));
             greeting.setTextColor(greetingColor);
         }
         if (shamsi) shamsiDate.setText(Shamsi.today(getResources()));

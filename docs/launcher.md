@@ -125,11 +125,19 @@ older version saved on the TV for those are dropped at start (`FixedLayout`). A 
 still set them.
 
 **The hero card.** Over Home, the focused dock app's own TV banner sits as a card above the dock. Each new
-card fades in, a soft light sweeps across it once, and it drifts slowly towards the viewer for six seconds,
-then rests: Home draws nothing at all while nobody moves.
+card fades in with one light effect drawn at random (a band sweeping across it up-right, down-left, down or
+left, a ring opening from its centre, or a glint running once round its edge; never the same twice in a row),
+then drifts slowly towards the viewer, up or a little to one side, for six seconds and rests: Home draws
+nothing at all while nobody moves.
 
-**The greeting.** With two names joined by " & " in `greeting_name` ("Olivier & Eugénie"), each return to
-Home says them in a random order.
+**Light and dark.** When Auto turns Home light or dark, or another appearance is picked in Launcher settings,
+Home fades into the new background colour and the rebuilt Home fades in from it, instead of a cut.
+
+**The greeting.** In French, English and Hebrew each part of the day has several greetings ("Bonjour",
+"Belle journée", "Coucou"...; `greetings_morning`, `_afternoon`, `_evening`, `_night`), one drawn on each
+return to Home. Christmas Eve and New Year's Eve evenings, Christmas Day and New Year's Day have their own.
+With two names joined by " & " in `greeting_name` ("Olivier & Eugénie"), they come in a random order too.
+The date beside the clock shows the year (`date_format_year`).
 
 **Change the default home:** Launcher settings and the optional Default-home tile
 (`show_home_settings_shortcut`) open Android's home picker. Choose the original launcher to stop using

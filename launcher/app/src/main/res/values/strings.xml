@@ -27,7 +27,7 @@
     <string name="cant_open">Can\'t open %1$s</string>
     <string name="date_format">EEEE  d MMMM</string>
     <!-- Date next to the clock on Home; a locale can split it over two lines with \n. -->
-    <string name="date_format_home" translatable="false">@string/date_format</string>
+    <string name="date_format_home" translatable="false">@string/date_format_year</string>
     <string name="shamsi_month_farvardin">Farvardin</string>
     <string name="shamsi_month_ordibehesht">Ordibehesht</string>
     <string name="shamsi_month_khordad">Khordad</string>
@@ -209,4 +209,33 @@
     <string name="settings_reset_help">Go back to the theme\'s appearance, night mode and clock. The weather city and the order of the apps stay.</string>
     <string name="settings_reset_none">Nothing to reset</string>
     <string name="open_on_start_help">An app that opens by itself when the TV starts.</string>
+    <string name="greeting_christmas_eve">Merry Christmas Eve</string>
+    <string name="greeting_christmas">Merry Christmas</string>
+    <string name="greeting_new_years_eve">Happy New Year\'s Eve</string>
+    <string name="greeting_new_year">Happy New Year</string>
+    <string name="date_format_year">EEEE  d MMMM yyyy</string>
+    <string-array name="greetings_morning">
+        <item>Good morning</item>
+        <item>Hello</item>
+        <item>Morning</item>
+        <item>Hi there</item>
+        <item>Have a lovely day</item>
+    </string-array>
+    <string-array name="greetings_afternoon">
+        <item>Good afternoon</item>
+        <item>Hello</item>
+        <item>Hi there</item>
+        <item>Lovely afternoon</item>
+    </string-array>
+    <string-array name="greetings_evening">
+        <item>Good evening</item>
+        <item>Hello</item>
+        <item>Evening</item>
+        <item>Have a lovely evening</item>
+    </string-array>
+    <string-array name="greetings_night">
+        <item>Good night</item>
+        <item>Sweet dreams</item>
+        <item>Hello, night owls</item>
+    </string-array>
 </resources>
