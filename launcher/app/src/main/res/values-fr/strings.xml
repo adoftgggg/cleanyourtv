@@ -137,4 +137,26 @@
     <string name="clock_format_system">Système</string>
     <string name="clock_format_12">12 heures</string>
     <string name="clock_format_24">24 heures</string>
+    <string name="settings_section_home">Accueil</string>
+    <string name="settings_section_updates">Mises à jour</string>
+    <string name="clock_format_title">Horloge</string>
+    <string name="settings_version">CleanYourTV %1$s</string>
+    <string name="weather_title">Météo</string>
+    <string name="weather_help">Affiche la météo au-dessus de la date sur l\'accueil. Tapez votre ville et choisissez-la dans la liste ; seuls son nom, puis sa position, quittent le téléviseur.</string>
+    <string name="appearance_auto">Auto</string>
+    <string name="appearance_auto_light_until">Auto · clair jusqu\'à %1$s</string>
+    <string name="appearance_auto_dark_until">Auto · sombre jusqu\'à %1$s</string>
+    <string name="appearance_help">Sombre, clair ou automatique : clair du lever au coucher du soleil, calculés pour la ville de la météo. L\'accueil change tout seul quand le soleil se lève ou se couche.</string>
+    <string name="night_mode_title">Mode nuit</string>
+    <string name="night_mode_help">Assombrit l\'accueil petit à petit de 22 h à 7 h.</string>
+    <string name="clock_format_help">Comment les horloges de l\'accueil et de l\'écran de veille affichent l\'heure.</string>
+    <string name="auto_update_title">Mises à jour automatiques</string>
+    <string name="auto_update_help">Une fois par jour, quand l\'accueil est affiché, cherche une nouvelle version, la télécharge, la vérifie, puis ouvre l\'installateur : appuyez sur Installer.</string>
+    <string name="ota_update">Rechercher une mise à jour</string>
+    <string name="ota_update_help">Cherche tout de suite une nouvelle version et l\'installe.</string>
+    <string name="tv_settings_help">Les réglages du téléviseur lui-même : réseau, image, son, entrées.</string>
+    <string name="settings_reset">Réinitialiser mes choix</string>
+    <string name="settings_reset_help">Revient à l\'apparence, au mode nuit et à l\'horloge du thème. La ville de la météo et l\'ordre des applis restent.</string>
+    <string name="settings_reset_none">Rien à réinitialiser</string>
+    <string name="open_on_start_help">Une appli qui s\'ouvre toute seule au démarrage du téléviseur.</string>
 </resources>

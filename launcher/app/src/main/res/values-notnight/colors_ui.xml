@@ -26,6 +26,7 @@
     <color name="pill_text">#FF121821</color>
     <!-- Launcher settings -->
     <color name="settings_background">#FFF2F4F7</color>
+    <color name="settings_panel">#FFE7EBF0</color>
     <color name="settings_title">#FF121821</color>
     <color name="settings_row">#FFFFFFFF</color>
     <color name="settings_focus">#FF121821</color>

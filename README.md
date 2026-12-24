@@ -348,8 +348,7 @@ your own, and you decide you have the right to show them.
    tools/theme.sh mytheme            # Windows: tools\theme.ps1 -TvHost 192.168.1.50 mytheme
    ```
 
-   On the TV, **Launcher settings → Wallpaper** holds one picture, **None**, or **Theme default**, which
-   rotates again.
+   The wallpaper then follows the theme: this fork's Launcher settings have no Wallpaper row.
 5. **Take it off** with `tools/theme.sh --reset`.
 
 What it cannot do: there is no crossfade (the picture changes with a cut), no rotation faster than a minute, and

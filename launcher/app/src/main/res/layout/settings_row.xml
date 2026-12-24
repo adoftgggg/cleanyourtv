@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- One launcher settings row: its name, then its current value at the far end. Both texts take the row's focus and
+     selection (duplicateParentState), so they turn dark on the focus pill. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    style="@style/SettingsItem">
+
+    <TextView
+        android:id="@+id/rowTitle"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:duplicateParentState="true"
+        android:ellipsize="end"
+        android:singleLine="true"
+        android:textColor="@color/settings_choice_text"
+        android:textSize="21sp" />
+
+    <TextView
+        android:id="@+id/rowValue"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="20dp"
+        android:duplicateParentState="true"
+        android:ellipsize="end"
+        android:maxWidth="320dp"
+        android:singleLine="true"
+        android:textColor="@color/settings_value_text"
+        android:textSize="19sp" />
+</LinearLayout>
