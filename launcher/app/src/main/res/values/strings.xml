@@ -238,4 +238,5 @@
         <item>Sweet dreams</item>
         <item>Hello, night owls</item>
     </string-array>
+    <string name="weather_tomorrow">Tomorrow %1$s</string>
 </resources>

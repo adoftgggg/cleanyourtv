@@ -189,4 +189,5 @@
         <item>Douce nuit</item>
         <item>Bonsoir les noctambules</item>
     </string-array>
+    <string name="weather_tomorrow">Demain %1$s</string>
 </resources>
