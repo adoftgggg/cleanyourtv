@@ -2385,11 +2385,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                 out.setImageDrawable(null);
                 out.setForeground(null);
             }).start();
-            if (heroMotion != null) {
-                // The light follows the band's soft oval, not its bitmap's square edges.
-                int inset = heroBanners.shapeInset();
-                heroMotion.shine(in, inset, inset, heroBanners.shapeRadius(bitmap.getHeight()), 260);
-            }
+            // The light lies on the band's exact shape: it is masked by the band's own picture.
+            if (heroMotion != null) heroMotion.shine(in, bitmap, 260);
         }
         heroBanner = in;
         heroBannerNext = out;

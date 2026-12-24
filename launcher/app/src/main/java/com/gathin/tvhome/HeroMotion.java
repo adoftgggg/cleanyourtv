@@ -22,8 +22,8 @@ import java.util.Random;
 
 /**
  * The hero card's life on Home: each new card gets one light effect, drawn at random among six (a band sweeping across
- * it in one of four directions, a ring of light opening from its centre, or a glint running once round its edge), then
- * drifts slowly towards the viewer (2% larger and a few pixels up, left or right, over six seconds) and comes to rest.
+ * it in one of four directions, a ring of light opening from its centre, or a beam turning once over it) masked by the
+ * card's own picture so it lies exactly on the shape shown, then drifts slowly towards the viewer (2% larger and a few pixels up, left or right, over six seconds) and comes to rest.
  * Nothing moves once it rests: a breath that never stopped drew 60 frames a second and took 28% of the Xiaomi box's CPU
  * with Home idle; this costs those six seconds after a move and nothing after. Only view properties move (RenderNode
  * scale and translation) and one gradient is drawn, so no frame re-records the card itself.
@@ -70,14 +70,14 @@ final class HeroMotion {
     }
 
     /**
-     * A new card arrived: play one light effect across it, once, after delayMs, inside the view less padX at the
-     * sides and padY at top and bottom (the sharp banner in the middle of a poster).
+     * A new card arrived: play one light effect across it, once, after delayMs. The light is masked by the card's own
+     * picture (its alpha), so it lies exactly on the shape shown, soft edges and all, never on the bitmap's corners.
      */
-    void shine(View card, int padX, int padY, float radius, long delayMs) {
+    void shine(View card, android.graphics.Bitmap shape, long delayMs) {
         if (shine != null) shine.end();
         int effect = nextEffect(lastEffect, random.nextInt(Integer.MAX_VALUE));
         lastEffect = effect;
-        Shine light = new Shine(effect, padX, padY, radius, density);
+        Shine light = new Shine(effect, shape);
         card.setForeground(light);
         shine = ValueAnimator.ofFloat(0f, 1f);
         shine.setStartDelay(delayMs);
@@ -99,25 +99,25 @@ final class HeroMotion {
         shine = null;
     }
 
-    /** One light effect inside the card's rounded rectangle (the bitmap's shadow pad around it); at(t) plays it. */
+    /**
+     * One light effect over the card, through its picture's alpha (SRC_IN over a shader of the picture), so the light
+     * has the card's exact shape; at(t) plays it.
+     */
     private static final class Shine extends Drawable {
         private static final int PEAK = 0x66;
-        private final int mode, padX, padY;
-        private final float radius, density;
+        private final int mode;
+        private final android.graphics.Bitmap shape;
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Matrix matrix = new Matrix();
         private final RectF card = new RectF();
-        private Shader shader;
+        private Shader light, mask;
         /** Sweep: where the band starts and ends along its direction, and its width. */
         private float from, to, band;
         private float t = -1f;
 
-        Shine(int mode, int padX, int padY, float radius, float density) {
+        Shine(int mode, android.graphics.Bitmap shape) {
             this.mode = mode;
-            this.padX = padX;
-            this.padY = padY;
-            this.radius = radius;
-            this.density = density;
+            this.shape = shape;
         }
 
         void at(float t) {
@@ -127,10 +127,17 @@ final class HeroMotion {
 
         @Override
         protected void onBoundsChange(Rect b) {
-            card.set(b.left + padX, b.top + padY, b.right - padX, b.bottom - padY);
+            card.set(b);
             float cx = card.centerX(), cy = card.centerY();
-            paint.setStyle(Paint.Style.FILL);
-            paint.setStrokeWidth(0f);
+            if (shape != null && !shape.isRecycled() && shape.getWidth() > 0 && shape.getHeight() > 0) {
+                android.graphics.BitmapShader bs = new android.graphics.BitmapShader(shape, Shader.TileMode.CLAMP,
+                        Shader.TileMode.CLAMP);
+                Matrix m = new Matrix();
+                m.setScale(card.width() / shape.getWidth(), card.height() / shape.getHeight());
+                m.postTranslate(card.left, card.top);
+                bs.setLocalMatrix(m);
+                mask = bs;
+            }
             if (mode < RING) {
                 // A band across the card, perpendicular to its direction: its coordinate along the direction is
                 // p.d - s, so it runs from the card's nearest corner (minus the band) to its farthest.
@@ -141,25 +148,22 @@ final class HeroMotion {
                         card.left * dx + card.bottom * dy, card.right * dx + card.bottom * dy};
                 from = Math.min(Math.min(p[0], p[1]), Math.min(p[2], p[3])) - band;
                 to = Math.max(Math.max(p[0], p[1]), Math.max(p[2], p[3]));
-                shader = new LinearGradient(0, 0, band, 0, new int[] {0x00FFFFFF, PEAK << 24 | 0xFFFFFF, 0x00FFFFFF},
+                light = new LinearGradient(0, 0, band, 0, new int[] {0x00FFFFFF, PEAK << 24 | 0xFFFFFF, 0x00FFFFFF},
                         new float[] {0f, 0.5f, 1f}, Shader.TileMode.CLAMP);
             } else if (mode == RING) {
                 float r = (float) Math.hypot(card.width(), card.height()) / 2f;
-                shader = new RadialGradient(cx, cy, Math.max(1f, r), new int[] {0x00FFFFFF, 0x00FFFFFF,
+                light = new RadialGradient(cx, cy, Math.max(1f, r), new int[] {0x00FFFFFF, 0x00FFFFFF,
                         PEAK << 24 | 0xFFFFFF, 0x00FFFFFF}, new float[] {0f, 0.62f, 0.8f, 1f}, Shader.TileMode.CLAMP);
             } else {
-                // A short bright arc of the rim, turning once round the card.
-                shader = new SweepGradient(cx, cy, new int[] {0x00FFFFFF, 0x00FFFFFF, 0xCCFFFFFF, 0x00FFFFFF},
-                        new float[] {0f, 0.82f, 0.95f, 1f});
-                paint.setStyle(Paint.Style.STROKE);
-                paint.setStrokeWidth(3 * density);
+                // A beam of light turning once over the card, like a lighthouse sweeping it.
+                light = new SweepGradient(cx, cy, new int[] {0x00FFFFFF, 0x00FFFFFF, 0x55FFFFFF, 0x00FFFFFF},
+                        new float[] {0f, 0.84f, 0.95f, 1f});
             }
-            paint.setShader(shader);
         }
 
         @Override
         public void draw(Canvas canvas) {
-            if (shader == null || t < 0f || t >= 1f) return;
+            if (light == null || mask == null || t < 0f || t >= 1f) return;
             float cx = card.centerX(), cy = card.centerY();
             if (mode < RING) {
                 matrix.setTranslate(from + t * (to - from), 0f);
@@ -174,14 +178,10 @@ final class HeroMotion {
                 matrix.setRotate(-90f + 360f * t, cx, cy);
                 paint.setAlpha(Math.round(255 * Math.min(1f, (1f - t) * 4f)));
             }
-            shader.setLocalMatrix(matrix);
-            if (mode == RIM) {
-                float in = paint.getStrokeWidth() / 2f;
-                canvas.drawRoundRect(card.left + in, card.top + in, card.right - in, card.bottom - in,
-                        radius - in, radius - in, paint);
-            } else {
-                canvas.drawRoundRect(card, radius, radius, paint);
-            }
+            light.setLocalMatrix(matrix);
+            // A new compose each frame, so the moved light is never a stale copy; the picture keeps only its alpha.
+            paint.setShader(new android.graphics.ComposeShader(mask, light, android.graphics.PorterDuff.Mode.SRC_IN));
+            canvas.drawRect(card, paint);
         }
 
         @Override
