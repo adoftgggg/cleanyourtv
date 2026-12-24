@@ -68,7 +68,7 @@ final class HeroBanner {
     /** The edge mask is drawn and blurred at this fraction of the band's size. */
     private static final int MASK_DIVISOR = 4;
     /** How wide the soft edge is, in dp, on every side. */
-    private static final float FEATHER_DP = 28f;
+    private static final float FEATHER_DP = 40f;
     /** The banner card's height, as a share of the band's. */
     private static final float CARD_SHARE = 0.56f;
     /** An icon band's icon, as a share of the band's height. */
@@ -333,13 +333,16 @@ final class HeroBanner {
         int mw = Math.max(8, w / MASK_DIVISOR), mh = Math.max(8, h / MASK_DIVISOR);
         Bitmap mask = Bitmap.createBitmap(mw, mh, Bitmap.Config.ARGB_8888);
         Canvas mc = new Canvas(mask);
-        float inset = feather / MASK_DIVISOR;
+        // Three box blurs of radius r spread an edge over 3r each way: the shape sits 3r inside the mask so nothing
+        // reaches the bitmap's own border (which drew a faint straight line), and the fade runs over the feather.
+        int r3 = Math.max(1, Math.round(feather / MASK_DIVISOR / 6f));
+        float inset = 3 * r3 + 1;
         Paint solid = new Paint(Paint.ANTI_ALIAS_FLAG);
         solid.setColor(0xFF000000);
-        mc.drawRoundRect(new RectF(inset, inset, mw - inset, mh - inset), mh * 0.22f, mh * 0.22f, solid);
+        mc.drawRoundRect(new RectF(inset, inset, mw - inset, mh - inset), mh * 0.42f, mh * 0.42f, solid);
         int[] mp = new int[mw * mh];
         mask.getPixels(mp, 0, mw, 0, 0, mw, mh);
-        blur(mp, mw, mh, Math.max(1, Math.round(inset / 1.6f)), 3);
+        blur(mp, mw, mh, r3, 3);
         mask.setPixels(mp, 0, mw, 0, 0, mw, mh);
         Paint fade = new Paint(Paint.FILTER_BITMAP_FLAG);
         fade.setXfermode(new android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_IN));
@@ -355,7 +358,7 @@ final class HeroBanner {
             boolean light2 = dark(base);
             name.setColor(light2 ? 0xFFFFFFFF : 0xFF121821);
             name.setShadowLayer(h * 0.02f, 0, h * 0.006f, light2 ? 0x55000000 : 0x33FFFFFF);
-            float x = w * SIDE_FADE;
+            float x = Math.max(w * SIDE_FADE, h * 0.42f * 0.6f + feather);   // clear of the round end
             float y = h - feather - h * 0.08f;   // above the soft bottom edge
             String text = android.text.TextUtils.ellipsize(label, new android.text.TextPaint(name), il - x - h * 0.08f,
                     android.text.TextUtils.TruncateAt.END).toString();
