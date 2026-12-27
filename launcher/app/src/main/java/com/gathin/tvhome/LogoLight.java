@@ -14,17 +14,17 @@ final class LogoLight {
     private LogoLight() {
     }
 
-    /** A logo in two parts, each null when it has none: its coloured and dark strokes, and its white ones. */
+    /** A logo in two parts, each null when it has none: its coloured and dark strokes, and the glow round its white ones. */
     static final class Logo<T> {
-        final T strokes, whites;
+        final T strokes, glow;
 
-        Logo(T strokes, T whites) {
+        Logo(T strokes, T glow) {
             this.strokes = strokes;
-            this.whites = whites;
+            this.glow = glow;
         }
     }
 
-    /** The logo's shape as masks, white for the strokes to brighten and black for the white ones to dim (their alpha is the shape), or null when the banner has no logo to tell apart. */
+    /** The logo's shape as white masks, their alpha the shape, or null when the banner has no logo to tell apart. */
     static Logo<int[]> find(int[] px, int w, int h) {
         if (w < 8 || h < 8) return null;
         float[][] left = new float[3][h], right = new float[3][h], top = new float[3][w], bottom = new float[3][w];
@@ -40,7 +40,8 @@ final class LogoLight {
                 bottom[c][x] = (part(px[(h - 2) * w + x], c) + part(px[(h - 3) * w + x], c) + part(px[(h - 4) * w + x], c)) / 3f;
             }
         }
-        int[] strokes = new int[w * h], whites = new int[w * h];
+        int[] strokes = new int[w * h];
+        float[] whites = new float[w * h];
         boolean anyStroke = false, anyWhite = false;
         double covered = 0;
         for (int y = 0; y < h; y++) {
@@ -62,14 +63,51 @@ final class LogoLight {
                 float pale = smooth((least - 130f) / 80f);
                 int white = Math.round(255 * a * pale), stroke = Math.round(255 * a * (1f - pale));
                 strokes[y * w + x] = stroke << 24 | 0xFFFFFF;
-                whites[y * w + x] = white << 24;
+                whites[y * w + x] = white;
                 anyStroke |= stroke > 127;
                 anyWhite |= white > 127;
             }
         }
         double share = covered / (w * h);
         if (share > MOST || share < LEAST) return null;
-        return new Logo<>(anyStroke ? strokes : null, anyWhite ? whites : null);
+        return new Logo<>(anyStroke ? strokes : null, anyWhite ? glow(whites, w, h) : null);
+    }
+
+    /**
+     * The light white strokes give off: white cannot get any brighter, so what shows is the light spilling over their
+     * edges, close and strong, then wide and faint. Dimming them instead only made them look dirty.
+     */
+    private static int[] glow(float[] whites, int w, int h) {
+        float[] near = blur(whites, w, h, Math.max(1, w / 130)), wide = blur(whites, w, h, Math.max(2, w / 38));
+        int[] out = new int[w * h];
+        for (int i = 0; i < out.length; i++) {
+            out[i] = Math.min(255, Math.round(Math.max(near[i] * 1.8f, wide[i] * 1.6f))) << 24 | 0xFFFFFF;
+        }
+        return out;
+    }
+
+    /** Three box blurs, which together are as smooth as a Gaussian. */
+    private static float[] blur(float[] in, int w, int h, int r) {
+        float[] a = in.clone(), b = new float[in.length];
+        for (int pass = 0; pass < 3; pass++) {
+            box(a, b, h, w, w, 1, r);
+            box(b, a, w, h, 1, w, r);
+        }
+        return a;
+    }
+
+    /** Averages each pixel with its r neighbours on both sides along lines of n pixels, step apart; outside is empty. */
+    private static void box(float[] in, float[] out, int lines, int n, int next, int step, int r) {
+        for (int l = 0; l < lines; l++) {
+            int at = l * next;
+            float sum = 0f;
+            for (int i = 0; i < Math.min(r, n); i++) sum += in[at + i * step];
+            for (int i = 0; i < n; i++) {
+                if (i + r < n) sum += in[at + (i + r) * step];
+                if (i - r - 1 >= 0) sum -= in[at + (i - r - 1) * step];
+                out[at + i * step] = Math.max(0f, sum / (2 * r + 1));
+            }
+        }
     }
 
     private static int part(int argb, int c) {

@@ -212,7 +212,7 @@ final class HeroBanner {
             half.recycle();
             LogoLight.Logo<int[]> found = LogoLight.find(small, lw, lh);
             LogoLight.Logo<Bitmap> logo = found == null ? null
-                    : new LogoLight.Logo<>(mask(found.strokes, lw, lh), mask(found.whites, lw, lh));
+                    : new LogoLight.Logo<>(mask(found.strokes, lw, lh), mask(found.glow, lw, lh));
             return new Band(plate(iw, ih, pad), gpu(face), logo, label, w, h);
         } catch (OutOfMemoryError e) {
             return null;

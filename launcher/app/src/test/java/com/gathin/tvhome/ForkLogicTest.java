@@ -280,9 +280,10 @@ public class ForkLogicTest {
         }
         LogoLight.Logo<int[]> logo = LogoLight.find(px, w, h);
         assertNull(logo.strokes);
-        assertEquals(255, logo.whites[18 * w + 32] >>> 24);
-        assertEquals(0, logo.whites[5 * w + 32] >>> 24);
-        assertEquals(0, logo.whites[31 * w + 8] >>> 24);
+        assertEquals(255, logo.glow[18 * w + 32] >>> 24);
+        assertTrue(logo.glow[13 * w + 32] >>> 24 > 0);   // it spills over the strokes' edges
+        assertEquals(0, logo.glow[5 * w + 32] >>> 24);
+        assertEquals(0, logo.glow[31 * w + 8] >>> 24);
         java.util.Arrays.fill(px, 0xFF0578FF);
         assertNull(LogoLight.find(px, w, h));   // no logo, no light
     }

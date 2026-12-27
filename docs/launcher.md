@@ -135,7 +135,8 @@ From one app to the next the colours glide. The card and its shadow never move: 
 one out, the way the remote moves (sideways, up or down), and the old name is gone before the new one comes in. Then one
 reflection passes over the app's logo as over glass, always from the top left to the bottom right, with no colour of its
 own. Only the logo takes it: `LogoLight` works out the banner's background from its edges, and what differs from it is
-the logo. A banner that is a picture, with no logo to tell apart, gets no reflection.
+the logo. Coloured letters take the bright strips; white ones, which cannot get any brighter, light up and spill white
+light over their edges. A banner that is a picture, with no logo to tell apart, gets no reflection.
 
 **The focused tile** rises: it grows and casts a soft shadow of its app's colour, with a fine white edge instead of a
 frame (`glass_style` `lift`; `halo`, `rim` and `glass` keep the frame).

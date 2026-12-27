@@ -7,9 +7,12 @@ import android.graphics.Bitmap;
 import android.graphics.BitmapShader;
 import android.graphics.Canvas;
 import android.graphics.ColorFilter;
+import android.graphics.ComposeShader;
+import android.graphics.LinearGradient;
 import android.graphics.Matrix;
 import android.graphics.Paint;
 import android.graphics.PixelFormat;
+import android.graphics.PorterDuff;
 import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.Shader;
@@ -18,7 +21,7 @@ import android.view.View;
 
 /**
  * The reflection that passes once over each new app's logo, as over glass: always the same one, always from the top left
- * to the bottom right, with no colour of its own. Only the logo takes it (LogoLight); the empty part of the card stays
+ * to the bottom right, with no colour of its own. Only the logo takes it (LogoLight), white strokes by lighting up; the empty part of the card stays
  * still. Nothing moves once it has passed: Home at rest draws no frame at all.
  */
 final class HeroMotion {
@@ -26,12 +29,13 @@ final class HeroMotion {
     /** The way it goes, in degrees below the horizontal. */
     static final float ANGLE = 28f;
     /**
-     * The reflection's strips, across it from its back to its front: {start, end, strength}, as shares of its width. A
-     * wide veil with a clean edge, a gap, then a thin bright line. LIGHT is how much coloured and dark strokes brighten;
-     * SHADE how much white ones dim, which is all that can show on them: they dim around the line and stay white on it.
+     * What coloured and dark strokes take: strips across the reflection, from its back to its front, {start, end,
+     * strength} as shares of its width. A wide veil with clean edges, a gap, then a thin bright line.
      */
     private static final float[][] LIGHT = {{0.10f, 0.46f, 0.45f}, {0.60f, 0.74f, 0.95f}};
-    private static final float[][] SHADE = {{0.06f, 0.42f, 0.22f}, {0.42f, 0.60f, 0.38f}, {0.74f, 0.94f, 0.38f}};
+    /** What white strokes take, as nothing is brighter than they are: their glow, coming up and going down softly. */
+    private static final int[] BLOOM = {0x00FFFFFF, 0x1AFFFFFF, 0x80FFFFFF, 0xF2FFFFFF, 0xFFFFFFFF, 0xF2FFFFFF,
+            0x80FFFFFF, 0x1AFFFFFF, 0x00FFFFFF};
 
     private ValueAnimator pass;
 
@@ -70,7 +74,9 @@ final class HeroMotion {
         private final RectF face, card = new RectF();
         private final LogoLight.Logo<Bitmap> logo;
         private final Paint strokes = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.ANTI_ALIAS_FLAG);
-        private final Paint whites = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.ANTI_ALIAS_FLAG);
+        private final Paint glow = new Paint(Paint.FILTER_BITMAP_FLAG);
+        private final Matrix matrix = new Matrix();
+        private Shader spill, bloom;
         private float width, from, to, high, low, t = -1f;
 
         Glass(RectF face, LogoLight.Logo<Bitmap> logo) {
@@ -87,29 +93,30 @@ final class HeroMotion {
         protected void onBoundsChange(Rect b) {
             card.set(face);
             card.offset(b.left, b.top);
-            picture(strokes, logo.strokes);
-            picture(whites, logo.whites);
             width = card.height() * 0.72f;
+            strokes.setShader(picture(logo.strokes));
+            spill = picture(logo.glow);
+            bloom = new LinearGradient(-0.25f * width, 0, 1.1f * width, 0, BLOOM, null, Shader.TileMode.CLAMP);
             // Measured along its way (across: along the strips), from just before the top left corner to just past the
             // bottom right one.
             double a = Math.toRadians(ANGLE);
             float dx = (float) Math.cos(a), dy = (float) Math.sin(a);
-            from = card.left * dx + card.top * dy - width;
-            to = card.right * dx + card.bottom * dy;
+            from = card.left * dx + card.top * dy - 1.1f * width;
+            to = card.right * dx + card.bottom * dy + 0.25f * width;
             high = card.top * dx - card.right * dy;
             low = card.bottom * dx - card.left * dy;
         }
 
         /** Paints with the logo's shape, which stays in its place on the card while the strips, drawn turned, pass. */
-        private void picture(Paint paint, Bitmap b) {
-            if (b == null) return;
+        private Shader picture(Bitmap b) {
+            if (b == null) return null;
             BitmapShader s = new BitmapShader(b, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
             Matrix m = new Matrix();
             m.setScale(card.width() / b.getWidth(), card.height() / b.getHeight());
             m.postTranslate(card.left, card.top);
             m.postRotate(-ANGLE);
             s.setLocalMatrix(m);
-            paint.setShader(s);
+            return s;
         }
 
         @Override
@@ -119,16 +126,20 @@ final class HeroMotion {
             canvas.clipRect(card);
             canvas.rotate(ANGLE);
             float x = from + t * (to - from);
-            if (logo.strokes != null) strips(canvas, x, LIGHT, strokes);
-            if (logo.whites != null) strips(canvas, x, SHADE, whites);
-            canvas.restore();
-        }
-
-        private void strips(Canvas canvas, float x, float[][] strips, Paint paint) {
-            for (float[] s : strips) {
-                paint.setAlpha(Math.round(255 * s[2]));
-                canvas.drawRect(x + s[0] * width, high, x + s[1] * width, low, paint);
+            if (logo.glow != null) {
+                matrix.setTranslate(x, 0f);
+                bloom.setLocalMatrix(matrix);
+                // A new compose each frame, so the moved light is never a stale copy.
+                glow.setShader(new ComposeShader(spill, bloom, PorterDuff.Mode.DST_IN));
+                canvas.drawRect(x - 0.25f * width, high, x + 1.1f * width, low, glow);
             }
+            if (logo.strokes != null) {
+                for (float[] s : LIGHT) {
+                    strokes.setAlpha(Math.round(255 * s[2]));
+                    canvas.drawRect(x + s[0] * width, high, x + s[1] * width, low, strokes);
+                }
+            }
+            canvas.restore();
         }
 
         @Override

@@ -54,7 +54,7 @@ final class Band {
     }
 
     int kilobytes() {
-        int masks = logo == null ? 0 : (logo.strokes == null ? 0 : 1) + (logo.whites == null ? 0 : 1);   // a quarter each
+        int masks = logo == null ? 0 : (logo.strokes == null ? 0 : 1) + (logo.glow == null ? 0 : 1);   // a quarter each
         return art.getWidth() * art.getHeight() * (4 + masks) / 1024 + 1;
     }
 
