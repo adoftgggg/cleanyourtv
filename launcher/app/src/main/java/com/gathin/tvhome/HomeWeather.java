@@ -126,15 +126,33 @@ final class HomeWeather {
         return Math.max(0, Math.max(next, retry));
     }
 
-    /** "9°  ·  Nuageux", or empty when no city is set or the last reading is too old. */
-    String line() {
-        if (city(ctx).isEmpty()) return "";
-        if (!fresh(cache.getLong("at_ms", 0), System.currentTimeMillis())) return "";
+    /**
+     * The weather in words, longest first, for a line that shows the longest that fits: "7°  Cloudy · Paris · 2°/9°", then
+     * without what matters least (tomorrow's sky, the city, the forecast). Empty when no city is set or the last reading
+     * is too old.
+     */
+    java.util.List<String> lines() {
+        if (city(ctx).isEmpty() || !fresh(cache.getLong("at_ms", 0), System.currentTimeMillis())) {
+            return java.util.Collections.emptyList();
+        }
         int temp = (int) Math.round(Double.longBitsToDouble(cache.getLong("temp_c", 0)));
-        String now = temp + "°  ·  " + ctx.getString(sky(cache.getInt("code", 3), cache.getBoolean("day", true)))
-                + "  ·  " + city(ctx);   // where it is: "5°  ·  Fog  ·  Paris"
-        String day = daily(java.time.LocalDate.now(), java.time.LocalTime.now().getHour());
-        return day.isEmpty() ? now : now + "  ·  " + day;
+        String now = temp + "°  " + ctx.getString(sky(cache.getInt("code", 3), cache.getBoolean("day", true)));
+        String[] day = daily(java.time.LocalDate.now(), java.time.LocalTime.now().getHour());
+        return wordings(now, city(ctx), day[0], day[1]);
+    }
+
+    /** now, place, the day's range ("2°/9°", "Tomorrow 3°/10°" or empty) and that day's sky (or empty), longest first. */
+    static java.util.List<String> wordings(String now, String place, String range, String sky) {
+        java.util.List<String> out = new ArrayList<>();
+        String dot = "  ·  ";
+        if (!range.isEmpty() && !sky.isEmpty()) out.add(now + dot + place + dot + range + ", " + sky);
+        if (!range.isEmpty()) {
+            out.add(now + dot + place + dot + range);
+            out.add(now + dot + range);
+        }
+        out.add(now + dot + place);
+        out.add(now);
+        return out;
     }
 
     /** From 18:00, tomorrow's forecast is the useful one; before, today's low and high. */
@@ -152,20 +170,21 @@ final class HomeWeather {
         return todayIndex;
     }
 
-    /** "2°/9°", or "Tomorrow 3°/10°  ·  Rain" from 18:00; empty without a daily forecast. */
-    private String daily(java.time.LocalDate today, int hour) {
+    /** {"2°/9°", ""}, or {"Tomorrow 3°/10°", "rain"} from 18:00; two empty strings without a daily forecast. */
+    private String[] daily(java.time.LocalDate today, int hour) {
         java.time.LocalDate first;
         try {
             first = java.time.LocalDate.parse(cache.getString("daily_day", ""));
         } catch (Exception e) {
-            return "";
+            return new String[] {"", ""};
         }
         int i = forecastIndex(first, today, hour);
-        if (i < 0 || !cache.contains("max_" + i)) return "";
+        if (i < 0 || !cache.contains("max_" + i)) return new String[] {"", ""};
         String range = Math.round(Double.longBitsToDouble(cache.getLong("min_" + i, 0))) + "°/"
                 + Math.round(Double.longBitsToDouble(cache.getLong("max_" + i, 0))) + "°";
-        if (hour < TOMORROW_FROM_HOUR) return range;
-        return ctx.getString(R.string.weather_tomorrow, range) + "  ·  " + ctx.getString(sky(cache.getInt("dcode_" + i, 3), true));
+        if (hour < TOMORROW_FROM_HOUR) return new String[] {range, ""};
+        return new String[] {ctx.getString(R.string.weather_tomorrow, range),
+                ctx.getString(sky(cache.getInt("dcode_" + i, 3), true)).toLowerCase(Locale.getDefault())};
     }
 
     private void refresh() {

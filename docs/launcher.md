@@ -124,12 +124,12 @@ rows under the dock, a solid dock band, animations on and advanced effects off, 
 older version saved on the TV for those are dropped at start (`FixedLayout`). A theme's `config.json` can
 still set them.
 
-**The band.** Between the clock and the dock, a band with soft round ends shows the focused app: a gradient of its
-banner's main colour, the banner on a card in the middle and the app's name on the left. It is the screen's one light:
-the glow behind Home is centred on it and takes its colour, and so do the glass dock and, in light, the focus frame.
-In dark the colours are deepened, so the band lights the room without dazzling. It slides in from the side the remote
-moves to. One light effect (a beam, a halo or a light coming down) is drawn for each visit to Home and plays once over
-every band of that visit; the next visit has another. At rest Home draws nothing at all.
+**The band.** Between the clock and the dock, the focused app: a light of its banner's main colour with no outline,
+that dissolves into the screen on every side, and standing sharp in it the banner on a card and the app's name in line
+with the clock. It is the screen's one light: the glow behind Home is centred on it and takes its colour, and so do the
+glass dock and, in light, the focus frame. In dark the colours are deepened, so it lights the room without dazzling. It
+slides in from the side the remote moves to. One light effect (a beam, a halo or a light coming down) is drawn for each
+visit to Home and plays once over every band of that visit; the next visit has another. At rest Home draws nothing.
 
 Going down, each row takes the dock's place under the band, which follows the focused app; dots at the right edge say
 which row this is, with a chevron where more rows lie.
@@ -166,8 +166,9 @@ the launcher: `adb push celebrations.txt /data/local/tmp/c.txt`, then
 `adb shell "content write --uri content://com.gathin.tvhome.theme/celebrations.txt < /data/local/tmp/c.txt"`.
 It is read again on every return to Home.
 
-**The weather line** names the place, then the day's low and high: "5° · Fog · Paris · 2°/9°". From 18:00 it
-gives tomorrow's instead: "... · Tomorrow 3°/10° · Rain". The same Open-Meteo request brings both, at most every
+**The weather line** names the place, then the day's low and high: "5°  Fog · Paris · 2°/9°". From 18:00 it gives
+tomorrow's instead: "... · Tomorrow 3°/10°, rain". It is never cut: when all of it does not fit beside the buttons, it
+gets a little smaller, then leaves out what matters least. The same Open-Meteo request brings both, at most every
 30 minutes while Home is on screen.
 
 **Change the default home:** Launcher settings and the optional Default-home tile

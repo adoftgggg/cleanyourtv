@@ -248,4 +248,32 @@ public class ForkLogicTest {
         assertTrue(AmbientGlow.strength(0.5f, 0.42f) > AmbientGlow.strength(0.8f, 0.42f));
         assertTrue(AmbientGlow.strength(0f, 1f) < 0.05f);
     }
+
+    @Test public void theWeatherDropsWordsBeforeItIsCut() {
+        java.util.List<String> w = HomeWeather.wordings("7°  Partiellement nuageux", "Paris", "Demain 3°/10°", "pluie");
+        assertTrue(w.get(0).endsWith("Demain 3°/10°, pluie"));
+        for (int i = 1; i < w.size(); i++) assertTrue(w.get(i).length() < w.get(i - 1).length());
+        assertEquals("7°  Partiellement nuageux", w.get(w.size() - 1));
+        assertEquals(2, HomeWeather.wordings("7°  Pluie", "Paris", "", "").size());
+    }
+
+    @Test public void aLineTakesTheLongestWordingThatFits() {
+        float[] widths = {900, 700, 500};
+        assertArrayEquals(new int[] {0, 1000}, FitLine.choose(widths, 900, 0.88f));
+        assertArrayEquals(new int[] {0, 888}, FitLine.choose(widths, 800, 0.88f));   // a little smaller is enough
+        assertArrayEquals(new int[] {1, 1000}, FitLine.choose(widths, 710, 0.88f));
+        assertArrayEquals(new int[] {2, 800}, FitLine.choose(widths, 400, 0.88f));   // nothing shorter: shrunk, never cut
+    }
+
+    @Test public void theBandsLightIsGoneBeforeEverySide() {
+        assertEquals(1f, BandTone.light(0f, 0f), 0.001f);
+        for (float p = -1f; p <= 1f; p += 0.05f) {
+            assertEquals(0f, BandTone.light(p, 1f), 0f);
+            assertEquals(0f, BandTone.light(1f, p), 0f);
+            assertEquals(0f, BandTone.light(-1f, p), 0f);
+        }
+        int[] px = BandTone.field(0xFFE50914, false, 60, 16);
+        assertEquals(960, px.length);
+        assertEquals(255, px[8 * 60 + 30] >>> 24);
+    }
 }

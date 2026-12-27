@@ -302,7 +302,7 @@
                         android:orientation="vertical">
 
                         <!-- The weather now ("9°  ·  Nuageux"), above the date, from the Weather add-on (weather_app). -->
-                        <TextView
+                        <com.gathin.tvhome.FitLine
                             android:id="@+id/weatherLine"
                             android:gravity="left"
                             android:layout_width="match_parent"

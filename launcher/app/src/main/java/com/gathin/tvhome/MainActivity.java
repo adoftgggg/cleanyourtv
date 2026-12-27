@@ -221,7 +221,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     private HomeWeather homeWeather;
     /** The daily update check and its installer prompt over Home (AutoUpdate, Launcher settings). */
     private AutoUpdate autoUpdate;
-    private TextView weatherLine;
+    private FitLine weatherLine;
     private View raceBar;
     private LinearLayout racePager;
     private long rotationStart;
@@ -1025,6 +1025,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             }
             View.OnFocusChangeListener fold = (v, focused) -> handler.post(() -> unfoldPill(true));
             for (TextView pill : folding) pill.setOnFocusChangeListener(fold);
+            root.post(this::giveWeatherItsRoom);
             unfolded = btnWifi.getVisibility() == View.VISIBLE ? btnWifi : null;
             if (unfolded == null) foldOpen[0] = false;
         }
@@ -2414,15 +2415,16 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         Rect head = new Rect(0, 0, header != null ? header.getWidth() : 0, header != null ? header.getHeight() : 0);
         if (header != null) root.offsetDescendantRectToMyCoords(header, head);
         // Down to just above the dock: the app's name is in the band itself, so the shelf's own name stays hidden.
-        int top = Math.max(Math.round(96 * density), head.bottom + Math.round(20 * density));
-        int height = Math.max(Math.round(110 * density), Math.round(dockTopInRoot - 26 * density) - top);
+        // The light has faded out before the room's edges, so the room runs from under the clock to behind the dock.
+        int top = Math.max(Math.round(80 * density), head.bottom - Math.round(6 * density));
+        int height = Math.max(Math.round(110 * density), Math.round(dockTopInRoot + 2 * density) - top);
         // A few pixels' difference between two rows is the same room: the band stays still, and its cache is kept (a
         // new size throws every band away).
         if (heroRoomH <= 0 || Math.abs(top - heroRoomTop) > 24 * density || Math.abs(height - heroRoomH) > 24 * density) {
             heroRoomTop = top;
             heroRoomH = height;
         }
-        heroBanners.setRoom(screenW - 2 * heroInset, heroRoomH);
+        heroBanners.setRoom(screenW, heroRoomH);
         heroBannerWanted = key;
         heroBanners.request(key, component, adapter.labelAt(position));
         // The bands one press away are made once the remote rests, so holding a direction never queues work the
@@ -2475,9 +2477,9 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     }
 
     /** HeroBanner has this app's banner: if it is still the one wanted, fade it in over the one on screen. */
-    private void onHeroBanner(String key, Bitmap bitmap) {
+    private void onHeroBanner(String key, Band band) {
         if (isDestroyed() || heroBanner == null || !key.equals(heroBannerWanted)) return;
-        if (bitmap == null) {
+        if (band == null) {
             fadeOutHeroBanner();
             return;
         }
@@ -2492,8 +2494,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         }
         heroBannerNext.animate().cancel();
         final ImageView in = heroBannerNext, out = heroBanner;
-        placeHeroCard(in, bitmap);
-        in.setImageBitmap(bitmap);
+        placeHeroCard(in, band);
+        in.setImageDrawable(bandPicture(band));
         if (!animate) {
             in.setAlpha(BACKDROP_ALPHA);
             in.setScaleX(1f);
@@ -2518,7 +2520,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                         out.setForeground(null);
                     }).start();
             // The light lies on the band's exact shape: it is masked by the band's own picture.
-            if (heroMotion != null) heroMotion.shine(in, bitmap, heroWay, 160);
+            if (heroMotion != null) heroMotion.shine(in, band.light, heroWay, 160);
         }
         heroBanner = in;
         heroBannerNext = out;
@@ -2537,25 +2539,31 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         }
     }
 
-    /** The card centred in the room above the dock, its shadow (Style.pad) around it; layout only when that moves. */
-    private void placeHeroCard(ImageView view, Bitmap bitmap) {
-        int pad = heroBanners.style().pad;
-        int cardH = bitmap.getHeight() - 2 * pad;
-        int top = heroRoomTop + Math.max(0, (heroRoomH - cardH) / 2) - pad;
-        int side = Math.max(0, heroInset - pad);
+    /** The band in its room; layout only when that moves. */
+    private void placeHeroCard(ImageView view, Band band) {
+        int top = heroRoomTop + Math.max(0, (heroRoomH - band.height) / 2);
         ViewGroup.MarginLayoutParams lp = (ViewGroup.MarginLayoutParams) view.getLayoutParams();
-        if (lp.topMargin == top && lp.leftMargin == side && lp.rightMargin == side) return;
+        if (lp.topMargin == top) return;
         lp.topMargin = top;
-        lp.leftMargin = side;
-        lp.rightMargin = side;
         view.setLayoutParams(lp);
     }
 
+    /** This app's band with its name, as far from the side as the dock's own edge. */
+    private android.graphics.drawable.Drawable bandPicture(Band band) {
+        if (bandType == null) {
+            bandType = new Band.Type(UiFont.get(this, R.string.font_light), getColor(R.color.ui_text), 62 * density, density,
+                    getResources().getBoolean(R.bool.rtl_menu_bar));
+        }
+        return band.drawable(bandType);
+    }
+
+    private Band.Type bandType;
+
     /** The band's look in this appearance: rounded like the tiles, a soft shadow, a rim that keeps its edge. */
     private HeroBanner.Style heroCardStyle() {
-        return new HeroBanner.Style(0f, 0, 16 * density, 6 * density,
+        return new HeroBanner.Style(0f, 0, 18 * density, 8 * density,
                 getColor(R.color.hero_card_shadow), getColor(R.color.hero_card_fill), getColor(R.color.hero_card_rim),
-                20 * density, lightAppearance);
+                22 * density, lightAppearance);
     }
 
     /** Fades the banner out but keeps it, so coming back to the same app only fades it in again. */
@@ -2601,9 +2609,9 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     /** The weather add-on answered: show its line above the date, or hide the line when it has nothing recent. */
     private void updateWeatherLine() {
         if (weatherLine == null || homeWeather == null) return;
-        String text = homeWeather.line();
-        if (!text.contentEquals(weatherLine.getText())) weatherLine.setText(text);   // same text: no relayout
-        int visibility = text.isEmpty() ? View.GONE : View.VISIBLE;
+        List<String> lines = homeWeather.lines();
+        weatherLine.setChoices(lines);   // the same words: no relayout
+        int visibility = lines.isEmpty() ? View.GONE : View.VISIBLE;
         if (weatherLine.getVisibility() != visibility) weatherLine.setVisibility(visibility);
     }
 
@@ -2701,7 +2709,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                 paint = null;
             }
             if (paint != null) canvas.drawRect(0, 0, w, h, paint);
-            else bmp = AmbientGlow.mask(lightAppearance ? 0x99 : 0x57);
+            else bmp = AmbientGlow.mask(lightAppearance ? 0x80 : 0x4D);
             glow = new BitmapDrawable(getResources(), bmp);
             glow.setGravity(Gravity.FILL);
             ambient.setBackground(glow);
@@ -3658,6 +3666,24 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     private android.content.res.ColorStateList foldInk;
     private TextView unfolded;
     private static final long FOLD_MS = 300;
+
+    /**
+     * The weather line counts on the room left with the widest button open, so its words stay the same while the focus
+     * moves along the buttons.
+     */
+    private void giveWeatherItsRoom() {
+        if (weatherLine == null || isDestroyed()) return;
+        float widest = 0f;
+        for (CharSequence name : foldLabels) {
+            if (name != null) widest = Math.max(widest, btnWifi.getPaint().measureText(name.toString()));
+        }
+        Rect column = new Rect();
+        View parent = (View) weatherLine.getParent();
+        root.offsetDescendantRectToMyCoords(parent, column);
+        // Margins and icons of the open button (16 + 22 + 9 + 20), two folded ones (42 each), gaps, the side margin.
+        float buttons = widest + (67 + 2 * 42 + 3 * 10 + 56 + 24) * density;
+        weatherLine.setRoom(Math.max(Math.round(180 * density), Math.round(root.getWidth() - column.left - buttons)));
+    }
 
     /**
      * Unfolds the focused pill among Wi-Fi, the TV's settings and Launcher settings to its name, and folds the others to
