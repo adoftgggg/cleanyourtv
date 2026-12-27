@@ -3264,8 +3264,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         ((TextView) findViewById(R.id.clock)).setTextSize(TypedValue.COMPLEX_UNIT_DIP, 132f);   // not the TV's font size: it fills its room
         ((TextView) findViewById(R.id.ampm)).setTextSize(TypedValue.COMPLEX_UNIT_DIP, 28f);
         ((LinearLayout.LayoutParams) findViewById(R.id.ampm).getLayoutParams()).bottomMargin = Math.round(27 * density);   // on the figures' line
-        weatherLine.setFullSize(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 25f, getResources().getDisplayMetrics()));
-        ((TextView) findViewById(R.id.date)).setTextSize(TypedValue.COMPLEX_UNIT_SP, 21f);
+        weatherLine.setFullSize(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 19f, getResources().getDisplayMetrics()));
+        ((TextView) findViewById(R.id.date)).setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f);
         // Out of the header, whose height is then the buttons' alone, and into the room itself.
         ((ViewGroup) block.getParent()).removeView(block);
         RelativeLayout.LayoutParams buttons = (RelativeLayout.LayoutParams) findViewById(R.id.topButtons).getLayoutParams();
