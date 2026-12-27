@@ -105,6 +105,13 @@ public class ForkLogicTest {
         assertTrue(Appearance.madeForDark(Appearance.DEFAULT_BACKGROUND, true));
     }
 
+    @Test public void theNamesComeFromTheirOwnLine() {
+        String file = "# note\n14/03 | Happy birthday Ann\nnames | Ann & Bob\n";
+        assertEquals("Ann & Bob", Celebrations.names(file));
+        assertEquals(1, Celebrations.parse(file).size());
+        assertEquals("", Celebrations.names("14/03 | names"));
+    }
+
     @Test public void aBadLineDoesNotLoseTheOthers() {
         assertEquals(1, Celebrations.parse("/ | nothing\n12/5 | Ann").size());
     }

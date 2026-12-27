@@ -226,6 +226,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     private boolean shamsi;
     /** greeting_name: said after the greeting, which is shown in capitals. */
     private String greetingName = "";
+    /** greeting_name, for a TV whose celebrations.txt names nobody. */
+    private String configuredName = "";
     /** Whether the two names of greeting_name ("A & B") are said the other way round this time. */
     private boolean namesSwapped;
     private int greetingDraw;
@@ -656,7 +658,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         lunar = cfg.lunarDate;
         lunarOffset = Lunar.offsetFor(cfg.lunarUtcOffset, Locale.getDefault());
         if (lunar) lunarDate.setVisibility(View.VISIBLE);
-        greetingName = cfg.greetingName;
+        configuredName = cfg.greetingName;
+        greetingName = Celebrations.names(this, configuredName);
         if (cfg.dateBelowClock) moveDateBelowClock();
         if (cfg.dateBelowClock && cfg.iconOnlyButtons && !cfg.topMenu
                 && !getResources().getBoolean(R.bool.rtl_menu_bar)) {
@@ -1278,6 +1281,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         namesSwapped = nameOrder.nextBoolean();
         greetingDraw = nameOrder.nextInt(Integer.MAX_VALUE);   // which "Bonjour" this time (Greetings)
         celebrations = Celebrations.load(Config.dir(this));   // a few lines; read again so an edited file shows
+        greetingName = Celebrations.names(this, configuredName);
         // Something changed in Launcher settings: rebuild with it, however the settings were left. Only Back
         // delivered their RESULT_OK; Home (the remote's button) clears them off this task and the result comes
         // back cancelled, so a new wallpaper or layout waited for the next process start.
@@ -1388,7 +1392,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         clockCover = new FrameLayout(this);
         clockCover.setBackgroundColor(COVER_COLOR);
         TextView names = new TextView(this);
-        names.setText(Config.load(this).greetingName);
+        names.setText(Celebrations.names(this, Config.load(this).greetingName));
         names.setTextColor(0xE6FFFFFF);
         names.setTextSize(34);
         names.setLetterSpacing(0.02f);

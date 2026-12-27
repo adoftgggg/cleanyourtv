@@ -165,23 +165,24 @@ to its name while the others fold to their icon.
 **Light and dark.** When Auto turns Home light or dark, or another appearance is picked in Launcher settings,
 Home fades into the new background colour and the rebuilt Home fades in from it, instead of a cut. A box without a
 clock battery that was unplugged starts at an old date until the network gives the time, a few seconds after Home: in
-Auto, Home then waits under a plain cover with the names of `greeting_name` and appears once, in the right appearance
+Auto, Home then waits under a plain cover with the family's names and appears once, in the right appearance
 (after nine seconds without a network, in the one it had last time).
 
 **The greeting.** In French, English and Hebrew each part of the day has several greetings ("Bonjour",
 "Belle journée", "Coucou"...; `greetings_morning`, `_afternoon`, `_evening`, `_night`), one drawn on each
 return to Home. Christmas Eve and New Year's Eve evenings, Christmas Day and New Year's Day have their own.
-With two names joined by " & " in `greeting_name` ("Ann & Bob"), they come in a random order too.
+With two names joined by " & " ("Ann & Bob"), they come in a random order too.
 The date beside the clock shows the year (`date_format_year`).
 
-**The family's own days.** Birthdays, a wedding anniversary or a day of every month go in `celebrations.txt` in
-the theme folder on the TV, never in this repository (they are real people's dates). One per line, the date, then
+**The family's names and own days.** The names the greeting is for, birthdays, a wedding anniversary or a day of
+every month go in `celebrations.txt` in the theme folder on the TV, never in this repository (they are real people's). One per line, the date, then
 `|` or a tab, then the greeting Home shows that day instead of the usual one:
 
 ```
 14/03 | Happy birthday Ann
 07/09 | Happy wedding anniversary, Ann & Bob
 12    | Happy monthly anniversary, Ann & Bob
+names | Ann & Bob
 ```
 
 A date without a month is that day of every month. A yearly day wins over Christmas and New Year; a monthly one
