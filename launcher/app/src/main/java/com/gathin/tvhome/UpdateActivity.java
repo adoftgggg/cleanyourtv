@@ -39,21 +39,23 @@ public final class UpdateActivity extends Activity {
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setGravity(Gravity.CENTER_VERTICAL);
-        root.setPadding(64, 36, 64, 36);
-        root.setBackgroundColor(getColor(R.color.settings_background));
+        float dp = getResources().getDisplayMetrics().density;
+        root.setPadding(Math.round(64 * dp), Math.round(36 * dp), Math.round(64 * dp), Math.round(36 * dp));
+        root.setClipToPadding(false);
+        LightField.behind(root, LauncherSettingsActivity.SETTINGS_COLOR);
 
-        TextView title = label("Mise à jour CleanYourTV", 30, getColor(R.color.settings_title));
+        TextView title = label("Mise à jour CleanYourTV", 42, getColor(R.color.settings_title));
         root.addView(title);
         status = label("Vérification des mises à jour…", 18, getColor(R.color.settings_hint));
         LinearLayout.LayoutParams statusParams = new LinearLayout.LayoutParams(-1, -2);
-        statusParams.topMargin = 24;
+        statusParams.topMargin = Math.round(24 * dp);
         root.addView(status, statusParams);
 
         progress = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
         progress.setMax(100);
         progress.setVisibility(View.GONE);
         LinearLayout.LayoutParams progressParams = new LinearLayout.LayoutParams(-1, -2);
-        progressParams.topMargin = 20;
+        progressParams.topMargin = Math.round(20 * dp);
         root.addView(progress, progressParams);
 
         action = label("Rechercher à nouveau", 20, getColor(R.color.settings_row_text));
@@ -62,9 +64,10 @@ public final class UpdateActivity extends Activity {
         // The launcher settings' white focus pill: without it nothing on screen showed that OK would press this.
         action.setBackgroundResource(R.drawable.settings_choice_bg);
         action.setTextColor(getColorStateList(R.color.settings_choice_text));
-        action.setPadding(28, 18, 28, 18);
+        action.setPadding(Math.round(28 * dp), Math.round(18 * dp), Math.round(28 * dp), Math.round(18 * dp));
+        action.setStateListAnimator(android.animation.AnimatorInflater.loadStateListAnimator(this, R.animator.settings_lift));
         LinearLayout.LayoutParams actionParams = new LinearLayout.LayoutParams(-2, -2);
-        actionParams.topMargin = 28;
+        actionParams.topMargin = Math.round(28 * dp);
         root.addView(action, actionParams);
         action.setOnClickListener(v -> checkRelease());
         setContentView(root);
@@ -75,6 +78,7 @@ public final class UpdateActivity extends Activity {
         TextView view = new TextView(this);
         view.setText(value);
         view.setTextSize(size);
+        view.setTypeface(UiFont.get(this, size > 18 ? R.string.font_medium : R.string.font_regular));
         view.setTextColor(color);
         return view;
     }

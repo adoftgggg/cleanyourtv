@@ -1225,6 +1225,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     @Override
     protected void onResume() {
         super.onResume();
+        startDrift();
         resumed = true;
         inFront = true;
         // A festival that started or ended while Home was in the background: rebuild with or without it.
@@ -1238,7 +1239,6 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             recreate();
             return;
         }
-        if (heroMotion != null) heroMotion.newVisit();   // one light effect for this whole visit to Home
         Appearance.clockSeen(this, lightAppearance);
         // "Ann & Bob" one time, "Bob & Ann" another: drawn on each return to Home.
         namesSwapped = nameOrder.nextBoolean();
@@ -1577,6 +1577,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     @Override
     public void onUserInteraction() {
         super.onUserInteraction();
+        keepDrifting();
         restartIdleClock();
     }
 
@@ -1588,6 +1589,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     @Override
     protected void onPause() {
         super.onPause();
+        handler.removeCallbacks(drift);
         resumed = false;
         inFront = false;
         // No UP reaches a paused Home, so a vendor-key hold it saw go down would still open its app later.
@@ -2142,6 +2144,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         if (position != lastFocused) {
             boolean sameRow = COLUMNS > 0 && position / COLUMNS == lastFocused / COLUMNS;
             heroWay = sameRow ? Integer.signum(position - lastFocused) * (getResources().getBoolean(R.bool.rtl_app_grid) ? -1 : 1) : 0;
+            heroWayY = sameRow ? 0 : Integer.signum(position - lastFocused);
         }
         lastFocused = position;
         lastFocusedKey = adapter.keyAt(position);
@@ -2477,8 +2480,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         }
     };
 
-    /** The way the last focus move went, on screen: -1 left, 1 right, 0 up or down. */
-    private int heroWay;
+    /** The way the last focus move went, on screen: -1 left (or up), 1 right (or down), 0 not that way. */
+    private int heroWay, heroWayY;
 
     private final Rect rowClip = new Rect();
     private RowDots rowDots;
@@ -2541,7 +2544,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             out.setImageDrawable(null);
         } else {
             swapBands(in, out);
-            if (heroMotion != null) heroMotion.shine(in, band.face(bandType), heroBanners.style().innerRadius, heroWay, 160);
+            if (heroMotion != null) heroMotion.shine(in, band.face(bandType), band.logo, 330);
         }
         heroBanner = in;
         heroBannerNext = out;
@@ -2562,53 +2565,28 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
 
     private ValueAnimator bandSwap;
 
-    /**
-     * One app's band gives way to the next. The card stays put and whole: the new artwork dissolves in over the old one,
-     * which leaves only once covered, so nothing shows through. The old name is gone before the new one comes in from
-     * the side the remote moves to, so two names are never read at once.
-     */
+    /** One app's band gives way to the next, inside one picture (Band.Picture): one card and one shadow at any moment. */
     private void swapBands(ImageView in, ImageView out) {
         final Band.Picture next = (Band.Picture) in.getDrawable();
-        final Band.Picture last = out.getDrawable() instanceof Band.Picture ? (Band.Picture) out.getDrawable() : null;
-        final float lastName = last == null ? 0f : last.nameAlpha();
-        final float from = heroWay * 26 * density;
-        final android.view.animation.Interpolator ease = new android.view.animation.PathInterpolator(0.2f, 0f, 0f, 1f);
-        in.setTranslationZ(1f);   // over the one it replaces
-        out.setTranslationZ(0f);
+        next.replace(out.getAlpha() > 0f && out.getDrawable() instanceof Band.Picture ? (Band.Picture) out.getDrawable() : null,
+                heroWay, heroWayY);
         in.setAlpha(BACKDROP_ALPHA);
-        next.card(0f);
-        next.name(0f, from);
-        ValueAnimator swap = ValueAnimator.ofFloat(0f, 460f);   // milliseconds
-        swap.setDuration(460);
+        out.setAlpha(0f);
+        out.setImageDrawable(null);
+        out.setForeground(null);
+        ValueAnimator swap = ValueAnimator.ofFloat(0f, Band.CHANGE_MS);
+        swap.setDuration(Band.CHANGE_MS);
         swap.setInterpolator(null);
-        swap.addUpdateListener(a -> {
-            float ms = (float) a.getAnimatedValue();
-            next.card(span(ms, 0, 240));
-            float t = ease.getInterpolation(span(ms, 90, 460));
-            next.name(span(ms, 90, 290), from * (1f - t));
-            if (last != null) {
-                last.name(lastName * (1f - span(ms, 0, 90)), -from * 0.4f * span(ms, 0, 90));
-                last.card(1f - span(ms, 240, 400));
-            }
-        });
+        swap.addUpdateListener(a -> next.step((float) a.getAnimatedValue()));
         swap.addListener(new android.animation.AnimatorListenerAdapter() {
             @Override
             public void onAnimationEnd(android.animation.Animator a) {
-                next.card(1f);
-                next.name(1f, 0f);
-                out.setAlpha(0f);
-                out.setImageDrawable(null);
-                out.setForeground(null);
+                next.step(Band.CHANGE_MS);
                 if (bandSwap == a) bandSwap = null;
             }
         });
         bandSwap = swap;
         swap.start();
-    }
-
-    /** Where ms lies between two moments, 0 to 1. */
-    static float span(float ms, float start, float end) {
-        return Math.max(0f, Math.min(1f, (ms - start) / (end - start)));
     }
 
     /** The band in its room; layout only when that moves. */
@@ -2877,6 +2855,40 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             setAmbient(color);
             ambient.animate().alpha(1f).setDuration(500).start();
         }).start();
+    }
+
+    /** The pools of light go round once in this time; steps far apart are enough for so slow a movement. */
+    private static final float DRIFT_ROUND_MS = 18_000f;
+    private static final long DRIFT_STEP_MS = 48, DRIFT_SLEEP_MS = 10 * 60_000L;
+    private long driftedAt, touchedAt;
+
+    /** The light behind Home is alive while Home is on screen, and falls asleep when nobody has pressed anything for a while. */
+    private final Runnable drift = new Runnable() {
+        @Override
+        public void run() {
+            long now = android.os.SystemClock.uptimeMillis();
+            if (now - touchedAt > DRIFT_SLEEP_MS) return;
+            // While somebody moves about, every frame belongs to that; the light goes on once the remote rests.
+            if (now - touchedAt > 900 && ambient.getBackground() instanceof LightField) {
+                ((LightField) ambient.getBackground()).drift(Math.min(120, now - driftedAt) / DRIFT_ROUND_MS);
+            }
+            driftedAt = now;
+            handler.postDelayed(this, DRIFT_STEP_MS);
+        }
+    };
+
+    private void startDrift() {
+        touchedAt = driftedAt = android.os.SystemClock.uptimeMillis();
+        handler.removeCallbacks(drift);
+        if (ambientGlow && lightField() && animations && !reducedMotion) handler.postDelayed(drift, DRIFT_STEP_MS);
+    }
+
+    /** Someone is there: the light stays awake, or wakes up. */
+    private void keepDrifting() {
+        long now = android.os.SystemClock.uptimeMillis();
+        boolean asleep = now - touchedAt > DRIFT_SLEEP_MS;
+        touchedAt = now;
+        if (asleep) startDrift();
     }
 
     private void hideHero() {

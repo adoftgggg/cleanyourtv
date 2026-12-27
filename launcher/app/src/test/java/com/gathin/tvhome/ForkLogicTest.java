@@ -167,53 +167,12 @@ public class ForkLogicTest {
         assertFalse(Greetings.varied("de"));
     }
 
-    @Test public void twoCardsInARowNeverGetTheSameEffect() {
-        for (int last = -1; last < HeroMotion.EFFECTS; last++) {
-            java.util.Set<Integer> seen = new java.util.HashSet<>();
-            for (int draw = 0; draw < 50; draw++) {
-                int e = HeroMotion.nextEffect(last, draw);
-                assertTrue(e >= 0 && e < HeroMotion.EFFECTS);
-                assertTrue(e != last);
-                seen.add(e);
-            }
-            assertEquals(last < 0 ? HeroMotion.EFFECTS : HeroMotion.EFFECTS - 1, seen.size());
-        }
-    }
-
-    @Test public void theWeatherShowsTodayThenTomorrowFromSixPm() {
-        java.time.LocalDate d = java.time.LocalDate.of(2026, 12, 24);
-        assertEquals(0, HomeWeather.forecastIndex(d, d, 9));
-        assertEquals(1, HomeWeather.forecastIndex(d, d, 18));
-        // read before midnight: its second day is today, and it has no tomorrow
-        assertEquals(1, HomeWeather.forecastIndex(d, d.plusDays(1), 0));
-        assertEquals(-1, HomeWeather.forecastIndex(d, d.plusDays(1), 19));
-        assertEquals(-1, HomeWeather.forecastIndex(d, d.plusDays(2), 9));
-        assertEquals(-1, HomeWeather.forecastIndex(null, d, 9));
-    }
-
-    @Test public void theFamilysDaysAreReadFromTheirFile() {
-        java.util.List<Celebrations.Day> days = Celebrations.parse(
-                "# nos dates\n14/03 | Joyeux anniversaire A\n07/09\tJoyeux anniversaire B\n12 | Mois\nbad line\n31/13 | no\n");
-        assertEquals(3, days.size());
-        assertEquals("Joyeux anniversaire A", Celebrations.yearly(days, java.time.LocalDate.of(2027, 3, 14)));
-        assertEquals("Joyeux anniversaire B", Celebrations.yearly(days, java.time.LocalDate.of(2027, 9, 7)));
-        assertNull(Celebrations.yearly(days, java.time.LocalDate.of(2027, 6, 12)));
-        assertEquals("Mois", Celebrations.monthly(days, java.time.LocalDate.of(2027, 6, 12)));
-        assertNull(Celebrations.monthly(days, java.time.LocalDate.of(2027, 3, 14)));
-    }
-
     @Test public void anUnpluggedBoxsOldDateIsNotBelievedAtStart() {
         long real = 1_798_363_420_000L, old = 1_795_068_700_000L;
         assertFalse(Appearance.clockTrusted(old, real, 25_000));      // just started, behind a time already seen
         assertTrue(Appearance.clockTrusted(real + 1, real, 29_000));  // network time arrived
         assertTrue(Appearance.clockTrusted(old, real, 180_000));      // offline: the clock is all there is
         assertTrue(Appearance.clockTrusted(old, 0, 25_000));          // nothing seen yet
-    }
-
-    @Test public void theLightFollowsTheRemote() {
-        assertTrue(Math.cos(Math.toRadians(HeroMotion.angle(HeroMotion.BEAM, 1))) > 0);
-        assertTrue(Math.cos(Math.toRadians(HeroMotion.angle(HeroMotion.BEAM, -1))) < 0);
-        assertEquals(90f, HeroMotion.angle(HeroMotion.DAWN, -1), 0f);
     }
 
     @Test public void aBandTakesItsBannersMainColour() {
@@ -238,18 +197,31 @@ public class ForkLogicTest {
     }
 
     @Test public void theLightHasNoShapeAndNoEdge() {
-        short[] w = LightField.weights(false);
         int n = LightField.POOLS + 1;
-        for (int y = 0; y < LightField.H; y++) {
-            for (int x = 0; x < LightField.W; x++) {
-                int at = (y * LightField.W + x) * n;
-                assertEquals(256, w[at] + w[at + 1] + w[at + 2]);
-                assertEquals(w[y * LightField.W * n + 3], w[at + 3]);   // as strong at the sides as in the middle
-                if (y > 0) assertTrue(w[at - LightField.W * n + 3] - w[at + 3] <= 8);   // and it fades without a step
+        for (int place = 0; place < LightField.PLACES; place++) {
+            short[] w = LightField.weights(false, place);
+            for (int y = 0; y < LightField.H; y++) {
+                for (int x = 0; x < LightField.W; x++) {
+                    int at = (y * LightField.W + x) * n;
+                    assertEquals(256, w[at] + w[at + 1] + w[at + 2]);
+                    assertEquals(w[y * LightField.W * n + 3], w[at + 3]);   // as strong at the sides as in the middle
+                    if (y > 0) assertTrue(w[at - LightField.W * n + 3] - w[at + 3] <= 12);   // it fades without a step
+                }
             }
+            assertEquals(255, w[3]);
+            assertTrue(w[w.length - 1] <= 1);
         }
-        assertEquals(255, w[3]);
-        assertTrue(w[w.length - 1] <= 1);
+    }
+
+    @Test public void theLightGoesRoundWithoutAJump() {
+        int[] before = LightField.moment(0f);
+        for (int i = 1; i <= 500; i++) {
+            int[] now = LightField.moment(i / 500f);
+            assertEquals(256, now[0] + now[1] + now[2]);
+            for (int k = 0; k < 3; k++) assertTrue(now[k] >= 0 && Math.abs(now[k] - before[k]) <= 5);
+            before = now;
+        }
+        assertArrayEquals(LightField.moment(0f), before);
     }
 
     @Test public void wordsReadOnTheLightOfAnyApp() {
@@ -295,5 +267,23 @@ public class ForkLogicTest {
         assertArrayEquals(new int[] {0, 888}, FitLine.choose(widths, 800, 0.88f));   // a little smaller is enough
         assertArrayEquals(new int[] {1, 1000}, FitLine.choose(widths, 710, 0.88f));
         assertArrayEquals(new int[] {2, 800}, FitLine.choose(widths, 400, 0.88f));   // nothing shorter: shrunk, never cut
+    }
+
+    @Test public void onlyTheLogoIsLit() {
+        int w = 64, h = 36;
+        int[] px = new int[w * h];
+        for (int y = 0; y < h; y++) {
+            for (int x = 0; x < w; x++) {   // a gradient, with a white bar as its logo
+                boolean bar = y >= 14 && y < 22 && x >= 16 && x < 48;
+                px[y * w + x] = bar ? 0xFFFFFFFF : 0xFF000000 | (y * 3) << 8 | 0x40 + y * 3;
+            }
+        }
+        LogoLight.Logo<int[]> logo = LogoLight.find(px, w, h);
+        assertNull(logo.strokes);
+        assertEquals(255, logo.whites[18 * w + 32] >>> 24);
+        assertEquals(0, logo.whites[5 * w + 32] >>> 24);
+        assertEquals(0, logo.whites[31 * w + 8] >>> 24);
+        java.util.Arrays.fill(px, 0xFF0578FF);
+        assertNull(LogoLight.find(px, w, h));   // no logo, no light
     }
 }

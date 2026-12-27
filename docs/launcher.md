@@ -128,10 +128,14 @@ still set them.
 across from it, its banner on a card that ends where the dock does. The whole screen is bathed in the app's colour:
 three pools of neighbouring hues that run into each other from side to side and melt into the background towards the
 bottom, with no shape or edge (`LightField`). They stay deep in dark and pale in light behind the words, so the text
-reads on any app's colour. From one app to the next the colours glide, the new artwork dissolves in over the old one on
-a card that stays put, and the old name is gone before the new one comes in from the side the remote moves to. One light
-effect (a beam, a bloom or a light coming down) is drawn for each visit to Home and plays once on every card of that
-visit; the next visit has another. At rest Home draws nothing.
+reads on any app's colour. The pools drift slowly round while Home is on screen; they wait while somebody is moving
+about, and stop after ten minutes without a key.
+
+From one app to the next the colours glide. The card and its shadow never move: inside it the new artwork pushes the old
+one out, the way the remote moves (sideways, up or down), and the old name is gone before the new one comes in. Then one
+reflection passes over the app's logo as over glass, always from the top left to the bottom right, with no colour of its
+own. Only the logo takes it: `LogoLight` works out the banner's background from its edges, and what differs from it is
+the logo. A banner that is a picture, with no logo to tell apart, gets no reflection.
 
 **The focused tile** rises: it grows and casts a soft shadow of its app's colour, with a fine white edge instead of a
 frame (`glass_style` `lift`; `halo`, `rim` and `glass` keep the frame).

@@ -38,15 +38,18 @@
         <item name="android:drawablePadding">0dp</item>
     </style>
 
+    <!-- Launcher settings, in Home's own type and glass: translucent rows that rise when focused (settings_lift). -->
     <style name="SettingsRow">
         <item name="android:layout_width">match_parent</item>
-        <item name="android:layout_height">60dp</item>
+        <item name="android:layout_height">62dp</item>
         <item name="android:gravity">center_vertical</item>
         <item name="android:paddingStart">24dp</item>
         <item name="android:paddingEnd">24dp</item>
         <item name="android:background">@drawable/settings_choice_bg</item>
+        <item name="android:stateListAnimator">@animator/settings_lift</item>
         <item name="android:textColor">@color/settings_choice_text</item>
-        <item name="android:textSize">22sp</item>
+        <item name="android:textSize">19sp</item>
+        <item name="android:fontFamily">@string/font_medium</item>
         <item name="android:singleLine">true</item>
         <item name="android:ellipsize">end</item>
         <item name="android:focusable">true</item>
@@ -56,55 +59,34 @@
     <style name="SettingsItem">
         <item name="android:layout_width">match_parent</item>
         <item name="android:layout_height">wrap_content</item>
-        <item name="android:minHeight">68dp</item>
+        <item name="android:minHeight">70dp</item>
         <item name="android:layout_marginBottom">10dp</item>
         <item name="android:orientation">horizontal</item>
         <item name="android:gravity">center_vertical</item>
-        <item name="android:paddingStart">26dp</item>
-        <item name="android:paddingEnd">26dp</item>
+        <item name="android:paddingStart">28dp</item>
+        <item name="android:paddingEnd">28dp</item>
         <item name="android:background">@drawable/settings_choice_bg</item>
+        <item name="android:stateListAnimator">@animator/settings_lift</item>
         <item name="android:focusable">true</item>
         <item name="android:clickable">true</item>
     </style>
     <style name="SettingsColumnChoice" parent="SettingsRow">
         <item name="android:layout_width">0dp</item>
         <item name="android:layout_weight">1</item>
-        <item name="android:layout_height">56dp</item>
         <item name="android:layout_marginEnd">12dp</item>
         <item name="android:paddingStart">8dp</item>
         <item name="android:paddingEnd">8dp</item>
         <item name="android:gravity">center</item>
     </style>
-    <!-- A section title in the launcher settings: small, spaced capitals that group the rows under it. -->
+    <!-- A section title: quiet, in line with the rows' own names. -->
     <style name="SettingsSection">
         <item name="android:layout_width">match_parent</item>
         <item name="android:layout_height">wrap_content</item>
-        <item name="android:layout_marginTop">30dp</item>
-        <item name="android:paddingBottom">10dp</item>
-        <item name="android:textAllCaps">true</item>
-        <item name="android:letterSpacing">0.12</item>
-        <item name="android:textColor">@color/settings_accent</item>
-        <item name="android:textSize">16sp</item>
-        <item name="android:textStyle">bold</item>
-    </style>
-    <!-- The label above a row of choices. -->
-    <style name="SettingsLabel">
-        <item name="android:layout_width">match_parent</item>
-        <item name="android:layout_height">wrap_content</item>
-        <item name="android:layout_marginTop">20dp</item>
-        <item name="android:layout_marginBottom">10dp</item>
-        <item name="android:textColor">@color/settings_label</item>
-        <item name="android:textSize">20sp</item>
-    </style>
-    <!-- Help text under a row. -->
-    <style name="SettingsHint">
-        <item name="android:layout_width">match_parent</item>
-        <item name="android:layout_height">wrap_content</item>
-        <item name="android:layout_marginTop">8dp</item>
-        <item name="android:paddingStart">24dp</item>
-        <item name="android:paddingEnd">24dp</item>
+        <item name="android:layout_marginTop">28dp</item>
+        <item name="android:paddingStart">28dp</item>
+        <item name="android:paddingBottom">12dp</item>
         <item name="android:textColor">@color/settings_hint</item>
-        <item name="android:textSize">16sp</item>
-        <item name="android:lineSpacingMultiplier">1.15</item>
+        <item name="android:textSize">17sp</item>
+        <item name="android:fontFamily">@string/font_medium</item>
     </style>
 </resources>

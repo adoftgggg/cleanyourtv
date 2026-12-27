@@ -6,12 +6,9 @@ import android.content.pm.ActivityInfo;
 import android.content.pm.PackageManager;
 import android.content.res.Resources;
 import android.graphics.Bitmap;
-import android.graphics.BitmapShader;
 import android.graphics.Canvas;
-import android.graphics.Matrix;
 import android.graphics.Paint;
 import android.graphics.RectF;
-import android.graphics.Shader;
 import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.Drawable;
 import android.os.Handler;
@@ -208,32 +205,35 @@ final class HeroBanner {
             int base = BandTone.base(px);
             colors.put(key, base);
 
-            Bitmap card = Bitmap.createBitmap(iw + 2 * pad, ih + 2 * pad, Bitmap.Config.ARGB_8888);
-            Canvas c = new Canvas(card);
-            RectF edge = new RectF(pad, pad, pad + iw, pad + ih);
-            float r = style.innerRadius;
-            Paint lift = new Paint(Paint.ANTI_ALIAS_FLAG);
-            lift.setColor(style.fill);
-            lift.setShadowLayer(style.shadowBlur, 0, style.shadowDy, style.shadowColor);
-            c.drawRoundRect(edge, r, r, lift);
-            Paint pic = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
-            BitmapShader bs = new BitmapShader(face, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
-            Matrix m = new Matrix();
-            m.setTranslate(pad, pad);
-            bs.setLocalMatrix(m);
-            pic.setShader(bs);
-            c.drawRoundRect(edge, r, r, pic);
-            Paint rim = new Paint(Paint.ANTI_ALIAS_FLAG);
-            rim.setStyle(Paint.Style.STROKE);
-            rim.setStrokeWidth(1.5f);
-            rim.setColor(style.rim);
-            c.drawRoundRect(edge, r, r, rim);
-            face.recycle();
-
-            return new Band(gpu(card), pad, label, w, h);
+            int lw = iw / 2, lh = ih / 2;
+            Bitmap half = Bitmap.createScaledBitmap(face, lw, lh, true);
+            int[] small = new int[lw * lh];
+            half.getPixels(small, 0, lw, 0, 0, lw, lh);
+            half.recycle();
+            LogoLight.Logo<int[]> found = LogoLight.find(small, lw, lh);
+            LogoLight.Logo<Bitmap> logo = found == null ? null
+                    : new LogoLight.Logo<>(mask(found.strokes, lw, lh), mask(found.whites, lw, lh));
+            return new Band(plate(iw, ih, pad), gpu(face), logo, label, w, h);
         } catch (OutOfMemoryError e) {
             return null;
         }
+    }
+
+    private static Bitmap mask(int[] px, int w, int h) {
+        return px == null ? null : gpu(Bitmap.createBitmap(px, w, h, Bitmap.Config.ARGB_8888));
+    }
+
+    /** Worker thread only: the card all bands share, made again when its size changes. */
+    private Band.Plate plate;
+
+    private Band.Plate plate(int w, int h, int pad) {
+        if (plate != null && plate.width == w && plate.height == h) return plate;
+        Bitmap b = Bitmap.createBitmap(w + 2 * pad, h + 2 * pad, Bitmap.Config.ARGB_8888);
+        Paint lift = new Paint(Paint.ANTI_ALIAS_FLAG);
+        lift.setColor(style.fill);
+        lift.setShadowLayer(style.shadowBlur, 0, style.shadowDy, style.shadowColor);
+        new Canvas(b).drawRoundRect(new RectF(pad, pad, pad + w, pad + h), style.innerRadius, style.innerRadius, lift);
+        return plate = new Band.Plate(gpu(b), pad, w, h, style.innerRadius, style.rim);
     }
 
     /**

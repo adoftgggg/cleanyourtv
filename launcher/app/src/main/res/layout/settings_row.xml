@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- One launcher settings row: its name, then its current value at the far end. Both texts take the row's focus and
-     selection (duplicateParentState), so they turn dark on the focus pill. -->
+     selection (duplicateParentState), so they turn dark on the white of the focused row. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     style="@style/SettingsItem">
 
@@ -13,6 +13,7 @@
         android:ellipsize="end"
         android:singleLine="true"
         android:textColor="@color/settings_choice_text"
+        android:fontFamily="@string/font_medium"
         android:textSize="21sp" />
 
     <TextView
@@ -25,5 +26,6 @@
         android:maxWidth="320dp"
         android:singleLine="true"
         android:textColor="@color/settings_value_text"
+        android:fontFamily="@string/font_regular"
         android:textSize="19sp" />
 </LinearLayout>

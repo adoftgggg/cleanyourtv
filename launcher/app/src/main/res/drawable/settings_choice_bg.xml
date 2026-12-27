@@ -1,24 +1,24 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Settings rows and choices. Focus is a solid white pill with dark text (settings_choice_text), the one
-     thing on screen that cannot be missed from the sofa; the saved choice keeps a green outline. -->
+<!-- Settings rows and choices: glass at rest, solid white when focused (with settings_lift's shadow), which nothing
+     else on screen is; the saved choice among several has the accent's outline. -->
 <selector xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:state_focused="true">
         <shape android:shape="rectangle">
             <solid android:color="@color/settings_focus" />
-            <corners android:radius="14dp" />
+            <corners android:radius="18dp" />
         </shape>
     </item>
     <item android:state_selected="true">
         <shape android:shape="rectangle">
             <solid android:color="@color/settings_selected_fill" />
-            <corners android:radius="14dp" />
+            <corners android:radius="18dp" />
             <stroke android:width="2dp" android:color="@color/settings_accent" />
         </shape>
     </item>
     <item>
         <shape android:shape="rectangle">
             <solid android:color="@color/settings_row" />
-            <corners android:radius="14dp" />
+            <corners android:radius="18dp" />
         </shape>
     </item>
 </selector>

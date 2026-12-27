@@ -3,107 +3,79 @@ package com.gathin.tvhome;
 import android.animation.Animator;
 import android.animation.AnimatorListenerAdapter;
 import android.animation.ValueAnimator;
+import android.graphics.Bitmap;
+import android.graphics.BitmapShader;
 import android.graphics.Canvas;
 import android.graphics.ColorFilter;
-import android.graphics.LinearGradient;
 import android.graphics.Matrix;
 import android.graphics.Paint;
 import android.graphics.PixelFormat;
-import android.graphics.RadialGradient;
 import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.Shader;
 import android.graphics.drawable.Drawable;
 import android.view.View;
 
-import java.util.Random;
-
 /**
- * The light that plays once over each new band. One effect is drawn for a whole visit to Home and every app gets that
- * one (a different effect at each app read as noise); the next visit draws another. It follows the remote: moving right,
- * the light travels right. It plays on the card, like a reflection on glass. Nothing moves
- * once it has passed: Home at rest draws no frame at all.
+ * The reflection that passes once over each new app's logo, as over glass: always the same one, always from the top left
+ * to the bottom right, with no colour of its own. Only the logo takes it (LogoLight); the empty part of the card stays
+ * still. Nothing moves once it has passed: Home at rest draws no frame at all.
  */
 final class HeroMotion {
-    /** A slanted beam in the direction moved; a halo opening from the card; a soft light coming down. */
-    static final int BEAM = 0, HALO = 1, DAWN = 2, EFFECTS = 3;
-    private static final long SHINE_MS = 900;
-    private static final float SLANT = 20f;
+    private static final long PASS_MS = 1350;
+    /** The way it goes, in degrees below the horizontal. */
+    static final float ANGLE = 28f;
+    /**
+     * The reflection's strips, across it from its back to its front: {start, end, strength}, as shares of its width. A
+     * wide veil with a clean edge, a gap, then a thin bright line. LIGHT is how much coloured and dark strokes brighten;
+     * SHADE how much white ones dim, which is all that can show on them: they dim around the line and stay white on it.
+     */
+    private static final float[][] LIGHT = {{0.10f, 0.46f, 0.45f}, {0.60f, 0.74f, 0.95f}};
+    private static final float[][] SHADE = {{0.06f, 0.42f, 0.22f}, {0.42f, 0.60f, 0.38f}, {0.74f, 0.94f, 0.38f}};
 
-    /** Kept across Home's rebuilds in one process, so a rebuild does not bring the same effect twice. */
-    private static int effect = -1;
+    private ValueAnimator pass;
 
-    private ValueAnimator shine;
-
-    /** An effect other than the last one. */
-    static int nextEffect(int last, int draw) {
-        int e = Math.floorMod(draw, EFFECTS - (last >= 0 ? 1 : 0));
-        return last >= 0 && e >= last ? e + 1 : e;
-    }
-
-    /** Home is shown again: this visit's effect. */
-    void newVisit() {
-        effect = nextEffect(effect, new Random().nextInt(Integer.MAX_VALUE));
-    }
-
-    /** The light's direction in degrees (screen y down) for an effect and the way moved: -1 left, 1 right, 0 neither. */
-    static float angle(int effect, int way) {
-        if (effect == DAWN) return 90f;
-        return way < 0 ? 180f + SLANT : -SLANT;
-    }
-
-    /** The card went or Home was left: the effect ends where it is. */
+    /** The card went or Home was left: the reflection is over. */
     void pause() {
-        if (shine != null) shine.end();
+        if (pass != null) pass.end();
     }
 
-    /** A new band arrived, moving the way given (-1 left, 1 right, 0 up or down): play this visit's light over it, once. */
-    void shine(View card, RectF face, float radius, int way, long delayMs) {
-        if (shine != null) shine.end();
-        if (effect < 0) newVisit();
-        Shine light = new Shine(effect, angle(effect, way), face, radius);
-        card.setForeground(light);
-        shine = ValueAnimator.ofFloat(0f, 1f);
-        shine.setStartDelay(delayMs);
-        shine.setDuration(SHINE_MS);
-        shine.setInterpolator(new android.view.animation.PathInterpolator(0.3f, 0f, 0.3f, 1f));
-        shine.addUpdateListener(a -> light.at((float) a.getAnimatedValue()));
-        shine.addListener(new AnimatorListenerAdapter() {
+    /** Plays it over the logo of the card that stands at face in this view, once, after a delay. */
+    void shine(View card, RectF face, LogoLight.Logo<Bitmap> logo, long delayMs) {
+        if (pass != null) pass.end();
+        if (logo == null) return;   // a picture with no logo to follow: nothing rather than light on everything
+        Glass glass = new Glass(face, logo);
+        card.setForeground(glass);
+        pass = ValueAnimator.ofFloat(0f, 1f);
+        pass.setStartDelay(delayMs);
+        pass.setDuration(PASS_MS);
+        pass.setInterpolator(new android.view.animation.PathInterpolator(0.4f, 0f, 0.35f, 1f));
+        pass.addUpdateListener(a -> glass.at((float) a.getAnimatedValue()));
+        pass.addListener(new AnimatorListenerAdapter() {
             @Override
             public void onAnimationEnd(Animator a) {
-                if (card.getForeground() == light) card.setForeground(null);
+                if (card.getForeground() == glass) card.setForeground(null);
             }
         });
-        shine.start();
+        pass.start();
     }
 
     /** Home is going away. */
     void cancel() {
-        if (shine != null) shine.cancel();
-        shine = null;
+        if (pass != null) pass.cancel();
+        pass = null;
     }
 
-    /**
-     * One light effect on the card, whose place in the view and corners are given; at(t) plays it.
-     */
-    private static final class Shine extends Drawable {
-        private final int mode;
-        private final float angle;
-        private final RectF face;
-        private final float radius;
-        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final Matrix matrix = new Matrix();
-        private final RectF card = new RectF();
-        private Shader light;
-        /** Sweep: where the band starts and ends along its direction, and its width. */
-        private float from, to, band;
-        private float t = -1f;
+    private static final class Glass extends Drawable {
+        private final RectF face, card = new RectF();
+        private final LogoLight.Logo<Bitmap> logo;
+        private final Paint strokes = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.ANTI_ALIAS_FLAG);
+        private final Paint whites = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.ANTI_ALIAS_FLAG);
+        private float width, from, to, high, low, t = -1f;
 
-        Shine(int mode, float angle, RectF face, float radius) {
-            this.mode = mode;
-            this.angle = angle;
+        Glass(RectF face, LogoLight.Logo<Bitmap> logo) {
             this.face = face;
-            this.radius = radius;
+            this.logo = logo;
         }
 
         void at(float t) {
@@ -115,54 +87,56 @@ final class HeroMotion {
         protected void onBoundsChange(Rect b) {
             card.set(face);
             card.offset(b.left, b.top);
-            float cx = card.centerX(), cy = card.centerY();
-            if (mode != HALO) {
-                // A beam across the band, perpendicular to its direction: its coordinate along the direction is
-                // p.d - s, so it runs from the band's nearest corner (minus the beam) to its farthest.
-                band = Math.max(1f, card.height() * (mode == DAWN ? 0.9f : 0.75f));
-                double a = Math.toRadians(angle);
-                float dx = (float) Math.cos(a), dy = (float) Math.sin(a);
-                float[] p = {card.left * dx + card.top * dy, card.right * dx + card.top * dy,
-                        card.left * dx + card.bottom * dy, card.right * dx + card.bottom * dy};
-                from = Math.min(Math.min(p[0], p[1]), Math.min(p[2], p[3])) - band;
-                to = Math.max(Math.max(p[0], p[1]), Math.max(p[2], p[3]));
-                int peak = mode == DAWN ? 0x40FFFFFF : 0x59FFFFFF;
-                light = new LinearGradient(0, 0, band, 0, new int[] {0x00FFFFFF, peak & 0xFFFFFF | (peak >>> 25) << 24, peak,
-                        peak & 0xFFFFFF | (peak >>> 25) << 24, 0x00FFFFFF},
-                        new float[] {0f, 0.28f, 0.5f, 0.72f, 1f}, Shader.TileMode.CLAMP);
-            } else {
-                light = new RadialGradient(cx, cy, Math.max(1f, card.width() / 2f), new int[] {0x66FFFFFF, 0x3DFFFFFF,
-                        0x12FFFFFF, 0x00FFFFFF}, new float[] {0f, 0.35f, 0.7f, 1f}, Shader.TileMode.CLAMP);
-            }
+            picture(strokes, logo.strokes);
+            picture(whites, logo.whites);
+            width = card.height() * 0.72f;
+            // Measured along its way (across: along the strips), from just before the top left corner to just past the
+            // bottom right one.
+            double a = Math.toRadians(ANGLE);
+            float dx = (float) Math.cos(a), dy = (float) Math.sin(a);
+            from = card.left * dx + card.top * dy - width;
+            to = card.right * dx + card.bottom * dy;
+            high = card.top * dx - card.right * dy;
+            low = card.bottom * dx - card.left * dy;
+        }
+
+        /** Paints with the logo's shape, which stays in its place on the card while the strips, drawn turned, pass. */
+        private void picture(Paint paint, Bitmap b) {
+            if (b == null) return;
+            BitmapShader s = new BitmapShader(b, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
+            Matrix m = new Matrix();
+            m.setScale(card.width() / b.getWidth(), card.height() / b.getHeight());
+            m.postTranslate(card.left, card.top);
+            m.postRotate(-ANGLE);
+            s.setLocalMatrix(m);
+            paint.setShader(s);
         }
 
         @Override
         public void draw(Canvas canvas) {
-            if (light == null || t < 0f || t >= 1f) return;
-            float cx = card.centerX(), cy = card.centerY();
-            if (mode != HALO) {
-                matrix.setTranslate(from + t * (to - from), 0f);
-                matrix.postRotate(angle);
-                paint.setAlpha(255);
-            } else {
-                // A soft bloom opens from the middle and fades as it goes: no ring, nothing with an outline.
-                float s = 0.35f + 1.25f * t;
-                matrix.setScale(s, s, cx, cy);
-                paint.setAlpha(Math.round(255 * Math.min(1f, 5f * t) * (1f - t)));
+            if (t <= 0f || t >= 1f) return;
+            canvas.save();
+            canvas.clipRect(card);
+            canvas.rotate(ANGLE);
+            float x = from + t * (to - from);
+            if (logo.strokes != null) strips(canvas, x, LIGHT, strokes);
+            if (logo.whites != null) strips(canvas, x, SHADE, whites);
+            canvas.restore();
+        }
+
+        private void strips(Canvas canvas, float x, float[][] strips, Paint paint) {
+            for (float[] s : strips) {
+                paint.setAlpha(Math.round(255 * s[2]));
+                canvas.drawRect(x + s[0] * width, high, x + s[1] * width, low, paint);
             }
-            light.setLocalMatrix(matrix);
-            paint.setShader(light);
-            canvas.drawRoundRect(card, radius, radius, paint);
         }
 
         @Override
         public void setAlpha(int alpha) {
-            paint.setAlpha(alpha);
         }
 
         @Override
         public void setColorFilter(ColorFilter cf) {
-            paint.setColorFilter(cf);
         }
 
         @Override

@@ -38,11 +38,15 @@ public final class LauncherSettingsActivity extends Activity {
     private TextView helpTitle, helpText;
     private View weatherRow, appearanceRow, nightRow, autoUpdateRow, openOnStartRow, resetRow;
     private String clockFormat;
+    /** The settings' own light: no app's colour, a calm blue. */
+    static final int SETTINGS_COLOR = 0xFF3F6FE8;
+    private LightField light;
 
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         setContentView(R.layout.activity_launcher_settings);
+        light = LightField.behind(findViewById(R.id.settingsRoot), SETTINGS_COLOR);
         choices = getSharedPreferences(Config.SETTINGS_NAME, MODE_PRIVATE);
         Config config = Config.load(this);
         clockFormat = config.clockFormat;
@@ -113,6 +117,18 @@ public final class LauncherSettingsActivity extends Activity {
         if (state == null) (config.launcherSettingsButton ? reorderRow : weatherRow).requestFocus();
     }
 
+    @Override
+    protected void onResume() {
+        super.onResume();
+        light.keepDrifting(findViewById(R.id.settingsRoot), true);
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        light.keepDrifting(findViewById(R.id.settingsRoot), false);
+    }
+
     /** Fills a settings_row: its name, what it does for the left pane, and its action. */
     private View row(int id, int title, int help, View.OnClickListener action) {
         View row = findViewById(id);
@@ -133,6 +149,16 @@ public final class LauncherSettingsActivity extends Activity {
 
     private static void value(View row, CharSequence text) {
         ((TextView) row.findViewById(R.id.rowValue)).setText(text);
+    }
+
+    /** An on/off row shows a switch; its state is still said in words for a screen reader. */
+    private void onOff(View row, boolean on) {
+        TextView value = row.findViewById(R.id.rowValue);
+        value.setText("");
+        value.setCompoundDrawables(null, null, new SwitchMark(on, getColor(R.color.settings_accent),
+                getResources().getDisplayMetrics().density), null);
+        row.setContentDescription(((TextView) row.findViewById(R.id.rowTitle)).getText() + ", "
+                + getString(on ? R.string.on : R.string.off));
     }
 
     private void reverseRow(TextView[] views) {
@@ -206,8 +232,8 @@ public final class LauncherSettingsActivity extends Activity {
         String city = HomeWeather.city(this);
         value(weatherRow, city.isEmpty() ? getString(R.string.off) : city);
         value(appearanceRow, appearanceLabel());
-        value(nightRow, getString(nightMode() ? R.string.on : R.string.off));
-        value(autoUpdateRow, getString(AutoUpdate.enabled(this) ? R.string.on : R.string.off));
+        onOff(nightRow, nightMode());
+        onOff(autoUpdateRow, AutoUpdate.enabled(this));
         value(openOnStartRow, openOnStartLabel());
         boolean resettable = hasOnTvChoices();
         value(resetRow, resettable ? "" : getString(R.string.settings_reset_none));

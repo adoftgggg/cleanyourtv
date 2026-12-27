@@ -26,14 +26,13 @@
     <color name="pill_text">#FFFFFFFF</color>
     <!-- Launcher settings -->
     <color name="settings_background">#FF0B0E14</color>
-    <color name="settings_panel">#FF11151D</color>
     <color name="settings_title">#FFFFFFFF</color>
-    <color name="settings_row">#FF1A202A</color>
+    <color name="settings_row">#1FFFFFFF</color>
     <color name="settings_focus">#FFFFFFFF</color>
-    <color name="settings_focus_text">#FF0E1217</color>
+    <color name="settings_focus_text">#FF121821</color>
     <color name="settings_row_text">#FFFFFFFF</color>
-    <color name="settings_selected_fill">#3361C987</color>
-    <color name="settings_accent">#FF61C987</color>
-    <color name="settings_label">#FFE6EBF0</color>
-    <color name="settings_hint">#FFA9B6C2</color>
+    <color name="settings_selected_fill">#334C8DFF</color>
+    <color name="settings_accent">#FF4C8DFF</color>
+    <color name="settings_hint">#A6FFFFFF</color>
+    <color name="settings_focus_value">#99121821</color>
 </resources>
