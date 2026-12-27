@@ -8,9 +8,7 @@ import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.os.Bundle;
-import android.provider.Settings;
 import android.view.View;
-import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -22,8 +20,8 @@ import java.util.List;
 
 /**
  * Remote-friendly settings owned by the launcher, in two panes: on the left the title and what the focused row does,
- * on the right the rows, each with its current value. System settings stay one row away. The layout (four apps per
- * row, no grid under the dock, a solid dock, animations on) is fixed in config.xml and has no row here (FixedLayout).
+ * on the right the rows, each with its current value. Under the title, the button for updates. The layout (four apps per
+ * row, no grid under the dock, a solid dock, animations on, 24-hour clocks) is fixed in config.xml and has no row here (FixedLayout).
  */
 public final class LauncherSettingsActivity extends Activity {
     @Override
@@ -32,12 +30,12 @@ public final class LauncherSettingsActivity extends Activity {
     }
 
     static final String EXTRA_REORDER = "com.gathin.tvhome.extra.REORDER_FROM_SETTINGS";
-    private static final String[] CLOCK_FORMATS = {"system", "12", "24"};
-    private final TextView[] clockChoices = new TextView[CLOCK_FORMATS.length];
     private SharedPreferences choices;
     private TextView helpTitle, helpText;
-    private View weatherRow, appearanceRow, nightRow, autoUpdateRow, openOnStartRow, resetRow;
-    private String clockFormat;
+    private View weatherRow, appearanceRow, nightRow, openOnStartRow, resetRow;
+    /** Under the version: installs the newer one a check found, else looks for one. */
+    private TextView updateButton;
+    private boolean looking;
     /** The settings' own light: no app's colour, a calm blue. */
     static final int SETTINGS_COLOR = 0xFF3F6FE8;
     private LightField light;
@@ -51,7 +49,6 @@ public final class LauncherSettingsActivity extends Activity {
         light = LightField.behind(findViewById(R.id.settingsRoot), SETTINGS_COLOR);
         choices = getSharedPreferences(Config.SETTINGS_NAME, MODE_PRIVATE);
         Config config = Config.load(this);
-        clockFormat = config.clockFormat;
         motion = config.animations && !config.reducedMotion;
         helpTitle = findViewById(R.id.helpTitle);
         helpText = findViewById(R.id.helpText);
@@ -75,45 +72,23 @@ public final class LauncherSettingsActivity extends Activity {
             changed();
             refresh();
         });
-        autoUpdateRow = row(R.id.autoUpdateChoice, R.string.auto_update_title, R.string.auto_update_help, v -> {
-            AutoUpdate.setEnabled(this, !AutoUpdate.enabled(this));
-            refresh();
-        });
-        row(R.id.updateChoice, R.string.ota_update, R.string.ota_update_help,
-                v -> open(new Intent(this, UpdateActivity.class)));
+        updateButton = findViewById(R.id.updateButton);
+        explain(updateButton, R.string.settings_section_updates, R.string.ota_update_help);
+        updateButton.setOnClickListener(v -> open(new Intent(this, UpdateActivity.class)
+                .putExtra(UpdateActivity.EXTRA_INSTALL, !AutoUpdate.available(this).isEmpty())));
         openOnStartRow = row(R.id.openOnStartChoice, R.string.open_on_start_label, R.string.open_on_start_help,
                 v -> showOpenOnStartPicker());
         openOnStartRow.setVisibility(config.openOnStartChoice ? View.VISIBLE : View.GONE);
-        row(R.id.defaultHomeChoice, R.string.home_settings, R.string.home_settings_help,
-                v -> open(new Intent(this, HomeSettingsActivity.class)));
-        row(R.id.tvSettingsChoice, R.string.tv_settings, R.string.tv_settings_help,
-                v -> open(SystemSettings.intent(this, Settings.ACTION_SETTINGS)));
         resetRow = row(R.id.followThemeChoice, R.string.settings_reset, R.string.settings_reset_help, v -> {
             if (!hasOnTvChoices()) return;
-            choices.edit().remove(Config.CLOCK_FORMAT_KEY).remove(OpenOnStart.KEY)
-                    .remove(MainActivity.NIGHT_MODE_KEY).remove(Appearance.KEY).commit();
+            choices.edit().remove(OpenOnStart.KEY).remove(MainActivity.NIGHT_MODE_KEY).remove(Appearance.KEY).commit();
             changed();
             recreate();
         });
 
-        int[] clockIds = {R.id.clockSystem, R.id.clock12, R.id.clock24};
-        for (int i = 0; i < clockIds.length; i++) {
-            final String value = CLOCK_FORMATS[i];
-            clockChoices[i] = findViewById(clockIds[i]);
-            explain(clockChoices[i], R.string.clock_format_title, R.string.clock_format_help);
-            clockChoices[i].setOnClickListener(v -> {
-                if (value.equals(clockFormat)) return;
-                clockFormat = value;
-                choices.edit().putString(Config.CLOCK_FORMAT_KEY, value).apply();
-                changed();
-                refresh();
-            });
-        }
-        // Mirror text alignment without globally opting the launcher into RTL. Numeric rows
-        // still need explicit ordering in Android's no-supportsRtl compatibility mode.
+        // Mirror text alignment without globally opting the launcher into RTL.
         if (getResources().getBoolean(R.bool.rtl_menu_bar))
             findViewById(android.R.id.content).setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
-        if (getResources().getBoolean(R.bool.rtl_app_grid)) reverseRow(clockChoices);
         refresh();
         if (state == null) (config.launcherSettingsButton ? reorderRow : weatherRow).requestFocus();
     }
@@ -122,6 +97,32 @@ public final class LauncherSettingsActivity extends Activity {
     protected void onResume() {
         super.onResume();
         light.keepDrifting(findViewById(R.id.settingsRoot), motion);
+        showUpdate();
+        lookForUpdate();
+    }
+
+    /** Asks GitHub in the background, unless it just answered; the button changes if there is something newer. */
+    private void lookForUpdate() {
+        if (looking || AutoUpdate.fresh()) return;
+        looking = true;
+        android.content.Context app = getApplicationContext();
+        new Thread(() -> {
+            try {
+                AutoUpdate.look(app);
+            } catch (Exception offline) {
+                // what the last check found stays on the button
+            }
+            runOnUiThread(() -> {
+                looking = false;
+                if (!isFinishing() && !isDestroyed()) showUpdate();
+            });
+        }, "update-look").start();
+    }
+
+    private void showUpdate() {
+        String newer = AutoUpdate.available(this);
+        updateButton.setText(newer.isEmpty() ? getString(R.string.ota_update) : getString(R.string.ota_install, newer));
+        updateButton.setSelected(!newer.isEmpty());   // solid blue: there is something to install
     }
 
     /** Every key puts the light's drift off for a moment, and its sleep for ten minutes. */
@@ -160,6 +161,11 @@ public final class LauncherSettingsActivity extends Activity {
             if (!focused) return;
             helpTitle.setText(title);
             helpText.setText(help);
+            // From the update button, the arrow towards the rows goes back to the row Left was pressed on.
+            if (v != updateButton && updateButton != null) {
+                if (getResources().getBoolean(R.bool.rtl_menu_bar)) updateButton.setNextFocusLeftId(v.getId());
+                else updateButton.setNextFocusRightId(v.getId());
+            }
         });
     }
 
@@ -175,12 +181,6 @@ public final class LauncherSettingsActivity extends Activity {
                 getResources().getDisplayMetrics().density), null);
         row.setContentDescription(((TextView) row.findViewById(R.id.rowTitle)).getText() + ", "
                 + getString(on ? R.string.on : R.string.off));
-    }
-
-    private void reverseRow(TextView[] views) {
-        LinearLayout row = (LinearLayout) views[0].getParent();
-        row.removeAllViews();
-        for (int i = views.length - 1; i >= 0; i--) row.addView(views[i]);
     }
 
     /** Off, then every app with a TV entry point by name. Saved at once; it is read on the next boot. */
@@ -242,14 +242,10 @@ public final class LauncherSettingsActivity extends Activity {
     }
 
     private void refresh() {
-        for (int i = 0; i < clockChoices.length; i++) {
-            clockChoices[i].setSelected(CLOCK_FORMATS[i].equals(clockFormat));
-        }
         String city = HomeWeather.city(this);
         value(weatherRow, city.isEmpty() ? getString(R.string.off) : city);
         value(appearanceRow, appearanceLabel());
         onOff(nightRow, nightMode());
-        onOff(autoUpdateRow, AutoUpdate.enabled(this));
         value(openOnStartRow, openOnStartLabel());
         boolean resettable = hasOnTvChoices();
         value(resetRow, resettable ? "" : getString(R.string.settings_reset_none));
@@ -267,8 +263,9 @@ public final class LauncherSettingsActivity extends Activity {
         boolean light = Appearance.isDay(minute, sun[0], sun[1]);
         // Light until sunset; dark until sunrise (tomorrow's, close enough to today's for a label).
         int until = light ? sun[1] : sun[0];
-        String time = android.text.format.DateFormat.getTimeFormat(this).format(java.util.Date.from(
-                LocalDate.now().atTime((until / 60) % 24, until % 60).atZone(java.time.ZoneId.systemDefault()).toInstant()));
+        boolean h24 = ClockFormat.is24(this, Config.load(this).clockFormat);
+        String time = LocalTime.of((until / 60) % 24, until % 60)
+                .format(java.time.format.DateTimeFormatter.ofPattern(h24 ? "HH:mm" : "h:mm a"));
         return getString(light ? R.string.appearance_auto_light_until : R.string.appearance_auto_dark_until, time);
     }
 
@@ -345,8 +342,8 @@ public final class LauncherSettingsActivity extends Activity {
     }
 
     private boolean hasOnTvChoices() {
-        return choices.contains(Config.CLOCK_FORMAT_KEY) || choices.contains(OpenOnStart.KEY)
-                || choices.contains(MainActivity.NIGHT_MODE_KEY) || choices.contains(Appearance.KEY);
+        return choices.contains(OpenOnStart.KEY) || choices.contains(MainActivity.NIGHT_MODE_KEY)
+                || choices.contains(Appearance.KEY);
     }
 
     private void open(Intent intent) {

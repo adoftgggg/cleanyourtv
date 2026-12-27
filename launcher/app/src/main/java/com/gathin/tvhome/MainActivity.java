@@ -403,6 +403,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             handler.post(MainActivity.this::updateWifiLabel);
             handler.post(() -> {
                 if (homeWeather != null) homeWeather.retryNow();
+                if (autoUpdate != null) autoUpdate.retryNow();
             });
         }
 
@@ -474,6 +475,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             clockRefresh.start();   // the wall clock was set: line the redraw up with the new minute
             clockArrived();
             if (homeWeather != null) homeWeather.retryNow();
+            if (autoUpdate != null) autoUpdate.retryNow();
         }
     };
     /** Keeps the Home clocks moving on Android before 12 when the firmware stops ACTION_TIME_TICK (see ClockRefresh). */

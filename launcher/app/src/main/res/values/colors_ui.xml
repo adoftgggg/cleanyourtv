@@ -39,6 +39,7 @@
     <color name="settings_row_text">#FFFFFFFF</color>
     <color name="settings_selected_fill">#334C8DFF</color>
     <color name="settings_accent">#FF4C8DFF</color>
+    <color name="settings_update">#FF3567E0</color>
     <color name="settings_hint">#A6FFFFFF</color>
     <color name="settings_focus_value">#99121821</color>
 </resources>

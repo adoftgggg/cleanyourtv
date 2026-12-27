@@ -97,8 +97,12 @@ that app into the chosen place and ends the mode. Arrows move focus as usual, an
 opened while the mode is on. Back goes one step back - from choosing the app to choosing the place, then out
 of the mode - and leaving the mode is where the new order is saved, so Back twice is a way out without a swap.
 
-The launcher's own page has two panes: on the left its title, the version and what the focused row does; on the
-right the rows, each with its current value at the far end, in four groups. Top to bottom:
+The launcher's own page has two panes: on the left its title, the version, the update button and what the focused row
+does; on the right the rows, each with its current value at the far end, in two groups. The update button says
+**Install 3.6.2**, in solid blue, when a newer version is known: OK downloads it, verifies it and opens Android's
+installer. Otherwise it says **Check for updates**. Opening the page checks the latest Release too. Updates
+are automatic, with nothing to switch on: when Home first shows after a start, then at most once a day, the latest
+Release is checked; a verified update opens the installer over Home, never over an app, and needs one OK. Top to bottom:
 
 - **Home**
   - **Reorder apps**, only with `launcher_settings_button` (on by default in this fork), the same as the menu's.
@@ -111,24 +115,14 @@ right the rows, each with its current value at the far end, in four groups. Top 
     Home rebuilds itself in the other colours when the sun rises or sets.
   - **Night mode** on or off: Home is dimmed by `night_dim` percent between `night_start_hour` and
     `night_end_hour` (`config.xml`, 22 to 7 and 40% as shipped). On by default (`night_mode`).
-- **Clock**: **System** follows the TV's 12- or 24-hour setting; **12-hour** or **24-hour** sets the
-  launcher's clocks (Home and the clock screensaver) to that, whatever the TV uses (`clock_format` in a theme).
-- **Updates**
-  - **Automatic updates** on (the default) or off: at most once a day when Home comes to the front, the
-    latest Release is checked; a verified update opens the installer over Home, never over an app, and
-    needs one OK.
-  - **Check for updates** opens this fork's Update screen: it checks the latest Release, and OK downloads
-    it, verifies it and opens Android's installer.
 - **System**
   - **Open on start**, only with `open_on_start_choice`: Off, or an app that opens instead of Home the
     first time Home comes up after the TV starts. Once per boot, so Home and Back still reach the launcher.
-  - **Choose default home** opens Android's home picker.
-  - **TV system settings** opens the TV's own settings page.
-  - **Reset my choices** goes back to the theme's appearance, night mode, clock and open-on-start. The
+  - **Reset my choices** goes back to the theme's appearance, night mode and open-on-start. The
     weather city and the order of the apps stay.
 
 This fork fixes Home's layout in `config.xml` and offers no row to change it: four apps per row, no grid
-rows under the dock, no band around the dock (`dock_band`), animations on and advanced effects off, no wallpaper. Choices an
+rows under the dock, no band around the dock (`dock_band`), animations on and advanced effects off, no wallpaper, clocks in 24-hour time (`clock_format`). Choices an
 older version saved on the TV for those are dropped at start (`FixedLayout`). A theme's `config.json` can
 still set them.
 

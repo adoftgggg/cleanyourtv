@@ -28,6 +28,9 @@ public final class UpdateActivity extends Activity {
     private TextView action;
     private ProgressBar progress;
     private Ota.Release release;
+    /** Opened by "Install 3.6.2": OK was pressed already, so the download starts as soon as the check agrees. */
+    static final String EXTRA_INSTALL = "com.gathin.tvhome.extra.INSTALL_UPDATE";
+    private boolean installNow;
     private boolean waitingForInstallPermission;
 
     @Override protected void attachBaseContext(android.content.Context base) {
@@ -75,6 +78,7 @@ public final class UpdateActivity extends Activity {
         setContentView(root);
         // Android may stop the app while the permission is being given: go on from there, not from the start.
         waitingForInstallPermission = state != null && state.getBoolean(WAITING) && Ota.apkFile(this).isFile();
+        installNow = state == null && getIntent().getBooleanExtra(EXTRA_INSTALL, false);
         if (!waitingForInstallPermission) checkRelease();
     }
 
@@ -108,20 +112,23 @@ public final class UpdateActivity extends Activity {
         progress.setVisibility(View.GONE);
         executor.execute(() -> {
             try {
-                Ota.Release found = Ota.latest();
+                Ota.Release found = AutoUpdate.look(this);
                 runOnUiThread(() -> {
                     if (isDestroyed()) return;
                     release = found;
+                    boolean install = installNow;
+                    installNow = false;
                     long installed = Ota.installedVersionCode(this);
                     if (found.versionCode <= installed) {
                         status.setText("Aucune mise à jour disponible. Version installée : "
                                 + Ota.installedVersionName(this) + " (" + installed + ").");
                         ready("Rechercher à nouveau", v -> checkRelease());
                     } else {
-                        status.setText("Version disponible : " + found.name
+                        status.setText("Version disponible : " + AutoUpdate.plainName(found.name)
                                 + "\nVersion installée : " + Ota.installedVersionName(this)
-                                + "\n\nAppuyer sur OK pour télécharger.");
+                                + (install ? "" : "\n\nAppuyer sur OK pour télécharger."));
                         ready("Télécharger et installer", v -> downloadAndInstall());
+                        if (install) downloadAndInstall();
                     }
                 });
             } catch (Exception e) {

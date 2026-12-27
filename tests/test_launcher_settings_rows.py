@@ -147,7 +147,7 @@ class ScreenRows(unittest.TestCase):
 
     def test_screen_rows_are_read(self):
         """The screen has its rows, and each one resolved to the label the TV shows."""
-        self.assertGreaterEqual(len(self.rows), 9, self.rows)
+        self.assertGreaterEqual(len(self.rows), 6, self.rows)
         labels = [label for _, label in self.rows]
         self.assertEqual(len(labels), len(set(labels)), labels)
         for row_id, label in self.rows:

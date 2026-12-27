@@ -137,6 +137,18 @@ public class ForkLogicTest {
         assertTrue(AutoUpdate.due(now + 60 * MIN, now));   // the clock went back: check rather than wait for it
     }
 
+    @Test public void aReleaseNameLosesItsTagsV() {
+        assertEquals("3.6.2", AutoUpdate.plainName("v3.6.2"));
+        assertEquals("3.6.2", AutoUpdate.plainName(" 3.6.2 "));
+        assertEquals("version 4", AutoUpdate.plainName("version 4"));
+    }
+
+    @Test public void theUpdateButtonOnlyOffersANewerVersion() {
+        assertEquals("3.6.3", AutoUpdate.newer(39, "v3.6.3", 38));
+        assertEquals("", AutoUpdate.newer(38, "v3.6.2", 38));   // just installed
+        assertEquals("", AutoUpdate.newer(0, "", 38));          // never checked
+    }
+
     @Test public void hexIsLowerCaseTwoDigitsPerByte() {
         assertEquals("00ff10a5", Ota.toHex(new byte[] {0, (byte) 0xFF, 0x10, (byte) 0xA5}));
         assertEquals("", Ota.toHex(new byte[0]));
