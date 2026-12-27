@@ -55,6 +55,18 @@ public class GlassView extends View {
         setLayerType(LAYER_TYPE_HARDWARE, null);
     }
 
+    /** Light appearance: the frame takes the app's colour, as a white one is lost on a pale background. */
+    private boolean light;
+
+    void setLight(boolean light) {
+        this.light = light;
+        // A crisp gap in the background's own shade between the tile and the frame, so the frame stands clear of a tile
+        // of its colour (white on white in dark, blue on blue in light).
+        edge.setColor(light ? 0xFFFFFFFF : 0xFF0B0E14);
+        rim.setColor(light ? 0xFF1B2430 : 0xFFFFFFFF);
+        invalidate();
+    }
+
     /** Tints the rim and the outer glow; 0 restores the plain white glass. */
     void setAccent(int argb) {
         if (argb == 0) {
@@ -64,7 +76,7 @@ public class GlassView extends View {
             glowRgb = argb & 0xFFFFFF;
             glowAlpha = 0x90;
         }
-        rim.setColor(0xFFFFFFFF);
+        rim.setColor(light ? argb == 0 ? 0xFF1B2430 : BandTone.frame(argb) : 0xFFFFFFFF);
         invalidate();
     }
 

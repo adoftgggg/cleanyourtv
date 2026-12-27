@@ -4,6 +4,9 @@
         <item name="android:windowBackground">@color/home_background</item>
         <item name="android:colorBackground">@android:color/black</item>
         <item name="android:windowAnimationStyle">@null</item>
+        <!-- No preview window: Android paints it before the launcher runs, in the system's light or dark rather than
+             the launcher's own, so Home opened with a flash of the other one. -->
+        <item name="android:windowDisablePreview">true</item>
     </style>
 
     <!-- Frosted pill, tvOS style. -->

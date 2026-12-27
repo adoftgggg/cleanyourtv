@@ -2,7 +2,7 @@
 <!-- The colours that follow the appearance (Appearance): dark here, light in values-notnight. -->
 <resources>
     <!-- Home -->
-    <color name="home_background">#FF000000</color>
+    <color name="home_background">#FF0B0E14</color>
     <color name="ui_text">#FFFFFFFF</color>
     <color name="ui_text_strong">#F2FFFFFF</color>
     <color name="ui_text_soft">#E6FFFFFF</color>
@@ -15,21 +15,20 @@
     <color name="ui_divider">#33FFFFFF</color>
     <!-- The focused dock app's card above the dock (HeroBanner) -->
     <color name="hero_card_shadow">#D9000000</color>
-    <color name="hero_card_fill">#FF1C2026</color>
+    <color name="hero_card_fill">#FF1A202A</color>
     <color name="hero_card_rim">#2EFFFFFF</color>
-    <color name="hero_band_veil">#47000000</color>
     <!-- Top buttons (pill_bg, pill_text) -->
-    <color name="pill_fill_top">#2EFFFFFF</color>
+    <color name="pill_fill_top">#29FFFFFF</color>
     <color name="pill_fill_bottom">#14FFFFFF</color>
-    <color name="pill_stroke">#38FFFFFF</color>
+    <color name="pill_stroke">#24FFFFFF</color>
     <color name="pill_focus">#F5FFFFFF</color>
     <color name="pill_text_focus">#FF111111</color>
     <color name="pill_text">#FFFFFFFF</color>
     <!-- Launcher settings -->
-    <color name="settings_background">#FF0E1217</color>
-    <color name="settings_panel">#FF141A21</color>
+    <color name="settings_background">#FF0B0E14</color>
+    <color name="settings_panel">#FF11151D</color>
     <color name="settings_title">#FFFFFFFF</color>
-    <color name="settings_row">#FF1C232B</color>
+    <color name="settings_row">#FF1A202A</color>
     <color name="settings_focus">#FFFFFFFF</color>
     <color name="settings_focus_text">#FF0E1217</color>
     <color name="settings_row_text">#FFFFFFFF</color>

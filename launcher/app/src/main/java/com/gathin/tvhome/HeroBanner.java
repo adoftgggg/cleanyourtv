@@ -25,11 +25,11 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * The focused dock app's band on Home, between the clock and the app's name: its own artwork blurred to fill the whole
- * width under a veil, and in the middle its TV banner, sharp, on a rounded card with a soft shadow; an app without a
- * banner gets its icon there. Made off the main thread (loading another app's artwork took up to 15 ms on its first
- * focus), cached by size (BUDGET_KB), and the app's own drawable is never kept once painted. Each bitmap carries the
- * shadow around the band: Style.pad on every side. */
+ * The focused app's band on Home, between the clock and the dock: a clean gradient of the app's own colour with soft
+ * round ends, its TV banner sharp on a card in the middle (or its icon) and its name on the left. Made off the main
+ * thread (loading another app's artwork took up to 15 ms on its first focus), cached by size (BUDGET_KB), and the app's
+ * own drawable is never kept once painted.
+ */
 final class HeroBanner {
     interface Listener {
         /** A card is ready; bitmap is null when the app has no artwork at all. */
@@ -39,14 +39,15 @@ final class HeroBanner {
     /** How the card is drawn, in pixels and colours: one per appearance (light or dark). */
     static final class Style {
         final float radius, shadowBlur, shadowDy, innerRadius;
-        final int pad, shadowColor, fill, rim, veil;
+        final int pad, shadowColor, fill, rim;
+        final boolean light;
 
         /**
          * @param innerRadius the sharp banner's corners, in the middle of the band
-         * @param veil        laid over the blurred backdrop so the sharp banner stands out (darker in dark, paler in light)
+         * @param light       the light appearance: brighter bands (BandTone)
          */
         Style(float radius, int pad, float shadowBlur, float shadowDy, int shadowColor, int fill, int rim,
-              float innerRadius, int veil) {
+              float innerRadius, boolean light) {
             this.radius = radius;
             this.pad = pad;
             this.shadowBlur = shadowBlur;
@@ -55,12 +56,12 @@ final class HeroBanner {
             this.fill = fill;
             this.rim = rim;
             this.innerRadius = innerRadius;
-            this.veil = veil;
+            this.light = light;
         }
     }
 
-    /** About five bands at 1080p: the whole dock and one more, never a growing pile. */
-    private static final int BUDGET_KB = 14 * 1024;
+    /** About seven bands at 1080p, in GPU memory only: the focused app and those around it, never a growing pile. */
+    private static final int BUDGET_KB = 20 * 1024;
     /** No banner is drawn more than this times its own pixel size: past it the upscale only shows blur. */
     private static final float MAX_UPSCALE = 2.5f;
     /** Where the band is whole again on the left, as a share of its width: the name starts there. */
@@ -126,6 +127,9 @@ final class HeroBanner {
             return value.getByteCount() / 1024;
         }
     };
+    /** Each painted app's own colour, for the light behind the band and the focus frame; written by the worker. */
+    private final java.util.concurrent.ConcurrentHashMap<String, Integer> colors =
+            new java.util.concurrent.ConcurrentHashMap<>();
     /** Apps with no artwork at all, so each is asked once. */
     private final Set<String> none = new HashSet<>();
     private final Set<String> inFlight = new HashSet<>();
@@ -144,6 +148,12 @@ final class HeroBanner {
 
     Style style() {
         return style;
+    }
+
+    /** The app's own colour as its band uses it, or fallback until the band has been painted once. */
+    int color(String key, int fallback) {
+        Integer c = key == null ? null : colors.get(key);
+        return c == null ? fallback : c;
     }
 
 
@@ -175,7 +185,7 @@ final class HeroBanner {
         final int w = maxW, h = maxH, gen = generation;
         try {
             worker.execute(() -> {
-                Bitmap bmp = paint(component, label, w, h);
+                Bitmap bmp = paint(key, component, label, w, h);
                 main.post(() -> {
                     if (gen != generation) return;
                     inFlight.remove(key);
@@ -215,47 +225,12 @@ final class HeroBanner {
 
     // ---- worker thread ---------------------------------------------------------------------------
 
-    /** The band's colour: the banner's most vivid colour, else its background (the average of its edges). */
-    static int bandColor(int[] px) {
-        long er = 0, eg = 0, eb = 0, en = 0, vr = 0, vg = 0, vb = 0, vn = 0;
-        float[] hsv = new float[3];
-        for (int c : px) {
-            if ((c >>> 24) < 200) continue;
-            int r = (c >> 16) & 0xFF, g = (c >> 8) & 0xFF, b = c & 0xFF;
-            android.graphics.Color.RGBToHSV(r, g, b, hsv);
-            if (hsv[1] > 0.45f && hsv[2] > 0.3f) {
-                vr += r; vg += g; vb += b; vn++;
-            }
-            er += r; eg += g; eb += b; en++;
-        }
-        // A colour that covers at least a twentieth of the banner is its colour (Netflix's red, not its white).
-        if (vn > 0 && vn * 20 >= en) return 0xFF000000 | (int) (vr / vn) << 16 | (int) (vg / vn) << 8 | (int) (vb / vn);
-        if (en == 0) return 0xFF20262E;
-        return 0xFF000000 | (int) (er / en) << 16 | (int) (eg / en) << 8 | (int) (eb / en);
-    }
-
-    /** The colour moved towards white (amount > 0) or black (amount < 0). */
-    static int shade(int color, float amount) {
-        int target = amount > 0 ? 255 : 0;
-        float t = Math.abs(amount);
-        int r = Math.round(((color >> 16) & 0xFF) + (target - ((color >> 16) & 0xFF)) * t);
-        int g = Math.round(((color >> 8) & 0xFF) + (target - ((color >> 8) & 0xFF)) * t);
-        int b = Math.round((color & 0xFF) + (target - (color & 0xFF)) * t);
-        return 0xFF000000 | r << 16 | g << 8 | b;
-    }
-
-    /** True when white text reads better than dark on this colour. */
-    static boolean dark(int color) {
-        double l = 0.2126 * ((color >> 16) & 0xFF) + 0.7152 * ((color >> 8) & 0xFF) + 0.0722 * (color & 0xFF);
-        return l < 165;
-    }
-
     /**
      * The app's band, the whole room wide and high: a clean gradient of the banner's own colour, a soft light behind
      * the middle, the banner there as a rounded card lifted by its shadow (or the app's icon), and the app's name large
      * at the bottom left; the band rounded, with its own shadow and a thin rim.
      */
-    private Bitmap paint(ComponentName component, String label, int roomW, int roomH) {
+    private Bitmap paint(String key, ComponentName component, String label, int roomW, int roomH) {
         PackageManager pm = ctx.getPackageManager();
         Drawable banner = loadBanner(pm, component);
         Drawable icon = banner == null ? loadIcon(pm, component) : null;
@@ -285,24 +260,27 @@ final class HeroBanner {
         int[] px = new int[probe.getWidth() * probe.getHeight()];
         probe.getPixels(px, 0, probe.getWidth(), 0, 0, probe.getWidth(), probe.getHeight());
         if (probe != sharp) probe.recycle();
-        int base = bandColor(px);
+        int base = BandTone.base(px);
+        colors.put(key, base);
+        int[] tone = BandTone.gradient(base, style.light);
 
         Canvas cc = new Canvas(content);
         Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
-        fill.setShader(new LinearGradient(0, 0, w, h, new int[] {shade(base, 0.10f), base, shade(base, -0.38f)},
+        fill.setShader(new LinearGradient(0, 0, w, h, tone,
                 new float[] {0f, 0.45f, 1f}, Shader.TileMode.CLAMP));
         cc.drawRect(0, 0, w, h, fill);
         // A soft light behind the card, and a sheen along the top edge: depth without blur.
         Paint light = new Paint(Paint.ANTI_ALIAS_FLAG);
         light.setShader(new android.graphics.RadialGradient(w / 2f, h * 0.45f, Math.max(1f, h * 1.1f),
-                new int[] {0x33FFFFFF, 0x00FFFFFF}, null, Shader.TileMode.CLAMP));
+                new int[] {style.light ? 0x33FFFFFF : 0x1FFFFFFF, 0x00FFFFFF}, null, Shader.TileMode.CLAMP));
         cc.drawRect(0, 0, w, h, light);
         Paint sheen = new Paint();
-        sheen.setShader(new LinearGradient(0, 0, 0, h * 0.5f, new int[] {0x1FFFFFFF, 0x00FFFFFF}, null, Shader.TileMode.CLAMP));
+        sheen.setShader(new LinearGradient(0, 0, 0, h * 0.5f, new int[] {style.light ? 0x1FFFFFFF : 0x12FFFFFF, 0x00FFFFFF},
+                null, Shader.TileMode.CLAMP));
         cc.drawRect(0, 0, w, h * 0.5f, sheen);
 
         // The card in the middle.
-        float il = (w - iw) / 2f, it = (h - ih) / 2f - h * 0.04f;
+        float il = (w - iw) / 2f, it = (h - ih) / 2f;
         RectF inner = new RectF(il, it, il + iw, it + ih);
         float r = banner != null ? style.innerRadius : 0f;
         if (banner != null) {
@@ -348,37 +326,32 @@ final class HeroBanner {
         fade.setXfermode(new android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_IN));
         cc.drawBitmap(mask, null, new RectF(0, 0, w, h), fade);
         mask.recycle();
-        // The name, large, at the bottom left, drawn after the fades so it is never faded itself: it starts where the
-        // band is whole again, above the bottom fade, in the colour that reads on the band.
+        // The name, large, on the left and level with the card, drawn after the fade so it is never faded itself: it
+        // starts where the band is whole again, in the colour that reads on the band.
         if (label != null && !label.isEmpty()) {
             Paint name = new Paint(Paint.ANTI_ALIAS_FLAG);
             name.setTypeface(nameFace);
             name.setTextSize(h * 0.15f);
             name.setLetterSpacing(-0.01f);
-            boolean light2 = dark(base);
+            boolean light2 = BandTone.dark(tone[1]);
             name.setColor(light2 ? 0xFFFFFFFF : 0xFF121821);
             name.setShadowLayer(h * 0.02f, 0, h * 0.006f, light2 ? 0x55000000 : 0x33FFFFFF);
             float x = Math.max(w * SIDE_FADE, h * 0.42f * 0.6f + feather);   // clear of the round end
-            float y = h - feather - h * 0.08f;   // above the soft bottom edge
+            float y = h / 2f - (name.ascent() + name.descent()) / 2f;
             String text = android.text.TextUtils.ellipsize(label, new android.text.TextPaint(name), il - x - h * 0.08f,
                     android.text.TextUtils.TruncateAt.END).toString();
             if (!text.isEmpty()) cc.drawText(text, x, y, name);
         }
 
-        Bitmap out = content;
-        out.prepareToDraw();   // starts the GPU upload now, not on the frame that first shows it
-        return out;
-    }
-
-    /** A thin line just inside a rounded rectangle, so its edge holds against any backdrop. */
-    private void drawRim(Canvas c, RectF r, float radius) {
-        Paint rim = new Paint(Paint.ANTI_ALIAS_FLAG);
-        rim.setStyle(Paint.Style.STROKE);
-        rim.setStrokeWidth(Math.max(1f, style.radius / 16f));
-        rim.setColor(style.rim);
-        float inset = rim.getStrokeWidth() / 2f;
-        c.drawRoundRect(new RectF(r.left + inset, r.top + inset, r.right - inset, r.bottom - inset),
-                radius - inset, radius - inset, rim);
+        // Handed to the GPU here, on this thread: the pixels are then held once instead of twice (in the app and in the
+        // GPU), and no frame of the animation waits for the upload.
+        Bitmap gpu = content.copy(Bitmap.Config.HARDWARE, false);
+        if (gpu == null) {
+            content.prepareToDraw();
+            return content;
+        }
+        content.recycle();
+        return gpu;
     }
 
     /** The banner as the app ships it for the densest screens; null when it has none. */

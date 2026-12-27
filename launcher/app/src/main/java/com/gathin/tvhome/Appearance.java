@@ -39,10 +39,39 @@ final class Appearance {
         return DARK.equals(mode) ? LIGHT : LIGHT.equals(mode) ? AUTO : DARK;
     }
 
-    /** Light now: the light mode, or auto while the sun is up. */
+    /** The latest wall clock seen while it was right, and the appearance Home had then. */
+    private static final String CLOCK_KEY = "clock_seen_ms", LAST_KEY = "appearance_last_light";
+    /** Past this uptime the clock is taken as it is: a TV that is offline never gets network time. */
+    private static final long CLOCK_WAIT_MS = 2 * 60_000L;
+
+    /**
+     * Whether the wall clock can be believed. A box without a clock battery that was unplugged starts every time at the
+     * same old date (18 November, 07:11 on the Xiaomi TV Box S) until network time arrives, a few seconds after Home:
+     * just after a start, a clock behind one already seen is that old date.
+     */
+    static boolean clockTrusted(long nowMs, long seenMs, long uptimeMs) {
+        return nowMs >= seenMs || uptimeMs >= CLOCK_WAIT_MS;
+    }
+
+    static boolean clockTrusted(Context ctx) {
+        return clockTrusted(System.currentTimeMillis(), ctx.getSharedPreferences(Config.SETTINGS_NAME,
+                Context.MODE_PRIVATE).getLong(CLOCK_KEY, 0), android.os.SystemClock.elapsedRealtime());
+    }
+
+    /** Home shows in this appearance with a clock that is right: the next start can tell an old date by it. */
+    static void clockSeen(Context ctx, boolean light) {
+        if (!clockTrusted(ctx)) return;
+        ctx.getSharedPreferences(Config.SETTINGS_NAME, Context.MODE_PRIVATE).edit()
+                .putLong(CLOCK_KEY, System.currentTimeMillis()).putBoolean(LAST_KEY, light).apply();
+    }
+
+    /** Light now: the light mode, or auto while the sun is up (as last time while the clock is not right yet). */
     static boolean light(Context ctx) {
         String m = mode(ctx);
         if (!AUTO.equals(m)) return LIGHT.equals(m);
+        if (!clockTrusted(ctx)) {
+            return ctx.getSharedPreferences(Config.SETTINGS_NAME, Context.MODE_PRIVATE).getBoolean(LAST_KEY, false);
+        }
         int[] sun = sun(ctx, LocalDate.now());
         LocalTime now = LocalTime.now();
         return isDay(now.getHour() * 60 + now.getMinute(), sun[0], sun[1]);

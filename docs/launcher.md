@@ -124,18 +124,25 @@ rows under the dock, a solid dock band, animations on and advanced effects off, 
 older version saved on the TV for those are dropped at start (`FixedLayout`). A theme's `config.json` can
 still set them.
 
-**The hero card.** Over Home, the focused dock app's own TV banner sits as a card above the dock. Each new
-card fades in with one light effect drawn at random (a band sweeping across it up-right, down-left, down or
-left, a ring opening from its centre, or a glint running once round its edge; never the same twice in a row),
-then drifts slowly towards the viewer, up or a little to one side, for six seconds and rests: Home draws
-nothing at all while nobody moves.
+**The band.** Between the clock and the dock, a band with soft round ends shows the focused app: a gradient of its
+banner's main colour, the banner on a card in the middle and the app's name on the left. It is the screen's one light:
+the glow behind Home is centred on it and takes its colour, and so do the glass dock and, in light, the focus frame.
+In dark the colours are deepened, so the band lights the room without dazzling. It slides in from the side the remote
+moves to. One light effect (a beam, a halo or a light coming down) is drawn for each visit to Home and plays once over
+every band of that visit; the next visit has another. At rest Home draws nothing at all.
+
+Going down, each row takes the dock's place under the band, which follows the focused app; dots at the right edge say
+which row this is, with a chevron where more rows lie.
 
 **The top bar.** Beside Wi-Fi, a gear opens the TV's own settings and a round button opens Launcher settings.
 Only one of the three shows its name: the one with focus, else Wi-Fi; moving along them, the focused one widens
 to its name while the others fold to their icon.
 
 **Light and dark.** When Auto turns Home light or dark, or another appearance is picked in Launcher settings,
-Home fades into the new background colour and the rebuilt Home fades in from it, instead of a cut.
+Home fades into the new background colour and the rebuilt Home fades in from it, instead of a cut. A box without a
+clock battery that was unplugged starts at an old date until the network gives the time, a few seconds after Home: in
+Auto, Home then waits under a plain cover with the names of `greeting_name` and appears once, in the right appearance
+(after nine seconds without a network, in the one it had last time).
 
 **The greeting.** In French, English and Hebrew each part of the day has several greetings ("Bonjour",
 "Belle journée", "Coucou"...; `greetings_morning`, `_afternoon`, `_evening`, `_night`), one drawn on each

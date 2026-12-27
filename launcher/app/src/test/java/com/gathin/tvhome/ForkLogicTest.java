@@ -201,4 +201,51 @@ public class ForkLogicTest {
         assertEquals("Mois", Celebrations.monthly(days, java.time.LocalDate.of(2027, 6, 12)));
         assertNull(Celebrations.monthly(days, java.time.LocalDate.of(2027, 3, 14)));
     }
+
+    @Test public void anUnpluggedBoxsOldDateIsNotBelievedAtStart() {
+        long real = 1_798_363_420_000L, old = 1_795_068_700_000L;
+        assertFalse(Appearance.clockTrusted(old, real, 25_000));      // just started, behind a time already seen
+        assertTrue(Appearance.clockTrusted(real + 1, real, 29_000));  // network time arrived
+        assertTrue(Appearance.clockTrusted(old, real, 180_000));      // offline: the clock is all there is
+        assertTrue(Appearance.clockTrusted(old, 0, 25_000));          // nothing seen yet
+    }
+
+    @Test public void theLightFollowsTheRemote() {
+        assertTrue(Math.cos(Math.toRadians(HeroMotion.angle(HeroMotion.BEAM, 1))) > 0);
+        assertTrue(Math.cos(Math.toRadians(HeroMotion.angle(HeroMotion.BEAM, -1))) < 0);
+        assertEquals(90f, HeroMotion.angle(HeroMotion.DAWN, -1), 0f);
+    }
+
+    @Test public void aBandTakesItsBannersMainColour() {
+        int[] netflix = new int[100];
+        java.util.Arrays.fill(netflix, 0xFFFFFFFF);
+        for (int i = 0; i < 12; i++) netflix[i] = 0xFFE50914;
+        assertEquals(0xFFE50914, BandTone.base(netflix));
+        // several colours: the main one, not their mix
+        int[] store = new int[100];
+        java.util.Arrays.fill(store, 0xFFFFFFFF);
+        for (int i = 0; i < 20; i++) store[i] = i < 9 ? 0xFF00C853 : i < 14 ? 0xFFFF1744 : 0xFF2979FF;
+        assertEquals(0xFF00C853, BandTone.base(store));
+        assertTrue(BandTone.neutral(0xFFF0F0F0));
+        assertFalse(BandTone.neutral(0xFFE50914));
+    }
+
+    @Test public void coloursSurviveTheTripThroughHsv() {
+        for (int c : new int[] {0xFFE50914, 0xFF0578FF, 0xFF12A5B8, 0xFFFF8800, 0xFF808080, 0xFF000000, 0xFFFFFFFF, 0xFF8040FF}) {
+            float[] k = BandTone.hsv(c);
+            assertEquals(c, BandTone.rgb(k[0], k[1], k[2]));
+        }
+    }
+
+    @Test public void aDarkRoomGetsADeeperBand() {
+        int dark = BandTone.gradient(0xFFE50914, false)[1], light = BandTone.gradient(0xFFE50914, true)[1];
+        assertTrue(BandTone.hsv(dark)[2] < BandTone.hsv(light)[2]);
+    }
+
+    @Test public void theGlowIsCentredOnTheBandAndEndsSoftly() {
+        assertEquals(1f, AmbientGlow.strength(0.5f, 0.42f), 0.001f);
+        assertEquals(AmbientGlow.strength(0.2f, 0.42f), AmbientGlow.strength(0.8f, 0.42f), 0.001f);
+        assertTrue(AmbientGlow.strength(0.5f, 0.42f) > AmbientGlow.strength(0.8f, 0.42f));
+        assertTrue(AmbientGlow.strength(0f, 1f) < 0.05f);
+    }
 }
