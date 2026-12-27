@@ -237,16 +237,48 @@ public class ForkLogicTest {
         }
     }
 
-    @Test public void aDarkRoomGetsADeeperBand() {
-        int dark = BandTone.gradient(0xFFE50914, false)[1], light = BandTone.gradient(0xFFE50914, true)[1];
-        assertTrue(BandTone.hsv(dark)[2] < BandTone.hsv(light)[2]);
+    @Test public void theLightHasNoShapeAndNoEdge() {
+        short[] w = LightField.weights(false);
+        int n = LightField.POOLS + 1;
+        for (int y = 0; y < LightField.H; y++) {
+            for (int x = 0; x < LightField.W; x++) {
+                int at = (y * LightField.W + x) * n;
+                assertEquals(256, w[at] + w[at + 1] + w[at + 2]);
+                assertEquals(w[y * LightField.W * n + 3], w[at + 3]);   // as strong at the sides as in the middle
+                if (y > 0) assertTrue(w[at - LightField.W * n + 3] - w[at + 3] <= 8);   // and it fades without a step
+            }
+        }
+        assertEquals(255, w[3]);
+        assertTrue(w[w.length - 1] <= 1);
     }
 
-    @Test public void theGlowIsCentredOnTheBandAndEndsSoftly() {
-        assertEquals(1f, AmbientGlow.strength(0.5f, 0.42f), 0.001f);
-        assertEquals(AmbientGlow.strength(0.2f, 0.42f), AmbientGlow.strength(0.8f, 0.42f), 0.001f);
-        assertTrue(AmbientGlow.strength(0.5f, 0.42f) > AmbientGlow.strength(0.8f, 0.42f));
-        assertTrue(AmbientGlow.strength(0f, 1f) < 0.05f);
+    @Test public void wordsReadOnTheLightOfAnyApp() {
+        for (int c : new int[] {0xFFE50914, 0xFF0578FF, 0xFFFF8800, 0xFFFFE600, 0xFF00C853, 0xFFF0F0F0, 0xFF101010}) {
+            for (int i = 0; i < 2; i++) {   // the two pools behind words
+                assertTrue(contrast(0xFFFFFFFF, LightField.palette(c, false)[i]) > 4.5);
+                assertTrue(contrast(0xFF121821, LightField.palette(c, true)[i]) > 7);
+            }
+        }
+    }
+
+    private static double contrast(int a, int b) {
+        double x = luminance(a), y = luminance(b);
+        return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+    }
+
+    private static double luminance(int c) {
+        double sum = 0;
+        double[] share = {0.0722, 0.7152, 0.2126};
+        for (int i = 0; i < 3; i++) {
+            double v = ((c >> (8 * i)) & 0xFF) / 255.0;
+            sum += share[i] * (v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4));
+        }
+        return sum;
+    }
+
+    @Test public void aLineStartsWithACapital() {
+        assertEquals("Dimanche 27 décembre", MainActivity.capitalised("dimanche 27 décembre"));
+        assertEquals("", MainActivity.capitalised(""));
     }
 
     @Test public void theWeatherDropsWordsBeforeItIsCut() {
@@ -263,17 +295,5 @@ public class ForkLogicTest {
         assertArrayEquals(new int[] {0, 888}, FitLine.choose(widths, 800, 0.88f));   // a little smaller is enough
         assertArrayEquals(new int[] {1, 1000}, FitLine.choose(widths, 710, 0.88f));
         assertArrayEquals(new int[] {2, 800}, FitLine.choose(widths, 400, 0.88f));   // nothing shorter: shrunk, never cut
-    }
-
-    @Test public void theBandsLightIsGoneBeforeEverySide() {
-        assertEquals(1f, BandTone.light(0f, 0f), 0.001f);
-        for (float p = -1f; p <= 1f; p += 0.05f) {
-            assertEquals(0f, BandTone.light(p, 1f), 0f);
-            assertEquals(0f, BandTone.light(1f, p), 0f);
-            assertEquals(0f, BandTone.light(-1f, p), 0f);
-        }
-        int[] px = BandTone.field(0xFFE50914, false, 60, 16);
-        assertEquals(960, px.length);
-        assertEquals(255, px[8 * 60 + 30] >>> 24);
     }
 }

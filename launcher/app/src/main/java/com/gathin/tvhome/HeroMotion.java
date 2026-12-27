@@ -21,7 +21,7 @@ import java.util.Random;
 /**
  * The light that plays once over each new band. One effect is drawn for a whole visit to Home and every app gets that
  * one (a different effect at each app read as noise); the next visit draws another. It follows the remote: moving right,
- * the light travels right. It is masked by the band's own picture, so it lies exactly on the shape shown. Nothing moves
+ * the light travels right. It plays on the card, like a reflection on glass. Nothing moves
  * once it has passed: Home at rest draws no frame at all.
  */
 final class HeroMotion {
@@ -58,10 +58,10 @@ final class HeroMotion {
     }
 
     /** A new band arrived, moving the way given (-1 left, 1 right, 0 up or down): play this visit's light over it, once. */
-    void shine(View card, android.graphics.Bitmap shape, int way, long delayMs) {
+    void shine(View card, RectF face, float radius, int way, long delayMs) {
         if (shine != null) shine.end();
         if (effect < 0) newVisit();
-        Shine light = new Shine(effect, angle(effect, way), shape);
+        Shine light = new Shine(effect, angle(effect, way), face, radius);
         card.setForeground(light);
         shine = ValueAnimator.ofFloat(0f, 1f);
         shine.setStartDelay(delayMs);
@@ -84,25 +84,26 @@ final class HeroMotion {
     }
 
     /**
-     * One light effect over the card, through its picture's alpha (SRC_IN over a shader of the picture), so the light
-     * has the card's exact shape; at(t) plays it.
+     * One light effect on the card, whose place in the view and corners are given; at(t) plays it.
      */
     private static final class Shine extends Drawable {
         private final int mode;
         private final float angle;
-        private final android.graphics.Bitmap shape;
+        private final RectF face;
+        private final float radius;
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Matrix matrix = new Matrix();
         private final RectF card = new RectF();
-        private Shader light, mask;
+        private Shader light;
         /** Sweep: where the band starts and ends along its direction, and its width. */
         private float from, to, band;
         private float t = -1f;
 
-        Shine(int mode, float angle, android.graphics.Bitmap shape) {
+        Shine(int mode, float angle, RectF face, float radius) {
             this.mode = mode;
             this.angle = angle;
-            this.shape = shape;
+            this.face = face;
+            this.radius = radius;
         }
 
         void at(float t) {
@@ -112,17 +113,9 @@ final class HeroMotion {
 
         @Override
         protected void onBoundsChange(Rect b) {
-            card.set(b);
+            card.set(face);
+            card.offset(b.left, b.top);
             float cx = card.centerX(), cy = card.centerY();
-            if (shape != null && !shape.isRecycled() && shape.getWidth() > 0 && shape.getHeight() > 0) {
-                android.graphics.BitmapShader bs = new android.graphics.BitmapShader(shape, Shader.TileMode.CLAMP,
-                        Shader.TileMode.CLAMP);
-                Matrix m = new Matrix();
-                m.setScale(card.width() / shape.getWidth(), card.height() / shape.getHeight());
-                m.postTranslate(card.left, card.top);
-                bs.setLocalMatrix(m);
-                mask = bs;
-            }
             if (mode != HALO) {
                 // A beam across the band, perpendicular to its direction: its coordinate along the direction is
                 // p.d - s, so it runs from the band's nearest corner (minus the beam) to its farthest.
@@ -138,29 +131,28 @@ final class HeroMotion {
                         peak & 0xFFFFFF | (peak >>> 25) << 24, 0x00FFFFFF},
                         new float[] {0f, 0.28f, 0.5f, 0.72f, 1f}, Shader.TileMode.CLAMP);
             } else {
-                light = new RadialGradient(cx, cy, Math.max(1f, card.width() / 2f), new int[] {0x00FFFFFF, 0x00FFFFFF,
-                        0x59FFFFFF, 0x00FFFFFF}, new float[] {0f, 0.45f, 0.75f, 1f}, Shader.TileMode.CLAMP);
+                light = new RadialGradient(cx, cy, Math.max(1f, card.width() / 2f), new int[] {0x66FFFFFF, 0x3DFFFFFF,
+                        0x12FFFFFF, 0x00FFFFFF}, new float[] {0f, 0.35f, 0.7f, 1f}, Shader.TileMode.CLAMP);
             }
         }
 
         @Override
         public void draw(Canvas canvas) {
-            if (light == null || mask == null || t < 0f || t >= 1f) return;
+            if (light == null || t < 0f || t >= 1f) return;
             float cx = card.centerX(), cy = card.centerY();
             if (mode != HALO) {
                 matrix.setTranslate(from + t * (to - from), 0f);
                 matrix.postRotate(angle);
                 paint.setAlpha(255);
             } else {
-                // The halo opens from behind the card to past the ends, and fades as it goes.
-                float s = 0.15f + 1.35f * t;
+                // A soft bloom opens from the middle and fades as it goes: no ring, nothing with an outline.
+                float s = 0.35f + 1.25f * t;
                 matrix.setScale(s, s, cx, cy);
-                paint.setAlpha(Math.round(255 * (1f - t)));
+                paint.setAlpha(Math.round(255 * Math.min(1f, 5f * t) * (1f - t)));
             }
             light.setLocalMatrix(matrix);
-            // A new compose each frame, so the moved light is never a stale copy; the picture keeps only its alpha.
-            paint.setShader(new android.graphics.ComposeShader(mask, light, android.graphics.PorterDuff.Mode.SRC_IN));
-            canvas.drawRect(card, paint);
+            paint.setShader(light);
+            canvas.drawRoundRect(card, radius, radius, paint);
         }
 
         @Override

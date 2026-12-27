@@ -24,7 +24,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * Makes the focused app's Band (its light and its card) off the main thread: loading another app's artwork took up to
+ * Makes the focused app's Band (its card) off the main thread: loading another app's artwork took up to
  * 15 ms on its first focus. Bands are cached by size (BUDGET_KB), and the app's own drawable is never kept.
  */
 final class HeroBanner {
@@ -62,9 +62,7 @@ final class HeroBanner {
     /** No banner is drawn more than this times its own pixel size: past it the upscale only shows blur. */
     private static final float MAX_UPSCALE = 2.5f;
     /** The card's height, as a share of the band's; an icon's, on its card. */
-    private static final float CARD_SHARE = 0.60f, ICON_SHARE = 0.56f;
-    /** The light is painted at this fraction of the band's size. */
-    private static final int LIGHT_DIVISOR = 8;
+    private static final float CARD_SHARE = 0.72f, ICON_SHARE = 0.56f;
 
     private final Context ctx;
     private final Style style;
@@ -178,7 +176,7 @@ final class HeroBanner {
 
     // ---- worker thread ---------------------------------------------------------------------------
 
-    /** The app's light and its card: the banner filling it, or the icon centred on it, with round corners and a shadow. */
+    /** The app's card: the banner filling it, or the icon centred on it, with round corners and a shadow. */
     private Band paint(String key, ComponentName component, String label, int w, int h) {
         PackageManager pm = ctx.getPackageManager();
         Drawable banner = loadBanner(pm, component);
@@ -232,9 +230,7 @@ final class HeroBanner {
             c.drawRoundRect(edge, r, r, rim);
             face.recycle();
 
-            int lw = Math.max(8, w / LIGHT_DIVISOR), lh = Math.max(8, h / LIGHT_DIVISOR);
-            Bitmap light = Bitmap.createBitmap(BandTone.field(base, style.light, lw, lh), lw, lh, Bitmap.Config.ARGB_8888);
-            return new Band(gpu(light), gpu(card), label, w, h);
+            return new Band(gpu(card), pad, label, w, h);
         } catch (OutOfMemoryError e) {
             return null;
         }

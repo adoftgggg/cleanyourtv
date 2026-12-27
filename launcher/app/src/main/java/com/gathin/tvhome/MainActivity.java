@@ -291,6 +291,9 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     private boolean singleRow;
     /** The highlight springs past its target (config.xml, focus_overshoot); false goes straight there. */
     private boolean focusOvershoot;
+    private String glassStyle;
+    /** The tile the highlight is on. */
+    private int glassPosition = -1;
     /** Festive skin from the theme (see Festival); applied while it is active today. */
     private Festival festival = Festival.NONE;
     private boolean festive;
@@ -567,7 +570,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         sky = findViewById(R.id.sky);
         sky.setIntensity(cfg.skyIntensity);
         glass = findViewById(R.id.glass);
-        glass.setStyle(cfg.glassStyle);
+        glassStyle = cfg.glassStyle;
+        glass.setStyle(glassStyle);
         if (festive) glass.setAccent(festival.accentColor());
         ambient = findViewById(R.id.ambient);
         // The glow is one bitmap, so its alpha can be applied while drawing it. Otherwise every frame of
@@ -901,6 +905,18 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                         .setDampingRatio(advancedEffects ? 0.76f : 0.58f));
             }
         }
+
+        // "Dimanche 27 décembre": many languages write weekdays in lower case, but this one starts the line.
+        ((TextView) findViewById(R.id.date)).setTransformationMethod(new android.text.method.TransformationMethod() {
+            @Override
+            public CharSequence getTransformation(CharSequence source, View view) {
+                return capitalised(source == null ? "" : source.toString());
+            }
+
+            @Override
+            public void onFocusChanged(View v, CharSequence s, boolean focused, int direction, Rect previous) {
+            }
+        });
 
         btnInputs = findViewById(R.id.btnInputs);
         View btnSettings = findViewById(R.id.btnSettings);
@@ -1683,6 +1699,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         heroBanners.shutdown();
         handler.removeCallbacks(coverWatch);
         if (heroMotion != null) heroMotion.cancel();
+        if (bandSwap != null) bandSwap.end();
         handler.removeCallbacks(bandsAhead);
         unregisterReceiver(packageReceiver);
         if (openOnStartOnWake) unregisterReceiver(wakeReceiver);
@@ -1973,7 +1990,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     }
 
     /** The other tiles' brightness while one has focus. */
-    private static final float UNFOCUSED_ALPHA = 0.8f;   // lower, white tiles turned a dirty grey
+    private static final float UNFOCUSED_ALPHA = 0.86f;   // lower, white tiles turned a dirty grey
 
     /** Ends the mode and saves the order if it changed since the mode started. */
     private void endReorder() {
@@ -2125,7 +2142,6 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         if (position != lastFocused) {
             boolean sameRow = COLUMNS > 0 && position / COLUMNS == lastFocused / COLUMNS;
             heroWay = sameRow ? Integer.signum(position - lastFocused) * (getResources().getBoolean(R.bool.rtl_app_grid) ? -1 : 1) : 0;
-            heroWayY = sameRow ? 0 : Integer.signum(position - lastFocused);
         }
         lastFocused = position;
         lastFocusedKey = adapter.keyAt(position);
@@ -2141,7 +2157,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         Rect r = tileRect;
         r.set(0, 0, card.getWidth(), card.getHeight());
         root.offsetDescendantRectToMyCoords(card, r);
-        float pad = 6f * density;        // matches GlassView's glow inset
+        float pad = glass.pad();
         float scale = adapter.focusScale();
         float w = card.getWidth() * scale + 2 * pad;
         float h = card.getHeight() * scale + 2 * pad;
@@ -2160,6 +2176,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         }
         glassCardW = card.getWidth();
         glassCardRect.set(r);
+        boolean sameTile = glassShown && glassPosition == position;
+        glassPosition = position;
         glassTargetX = x;
         glassTargetY = y;
         // Cinematic shelf: the highlight glows in the dock app's colour, plain white in the grid (and on the dock with
@@ -2178,6 +2196,21 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             if (animations && !reducedMotion) glass.animate().alpha(1f).setDuration(180).start();
             else glass.setAlpha(1f);
             glassShown = true;
+        } else if (animations && !reducedMotion && !reordering && Config.GLASS_LIFT.equals(glassStyle)) {
+            // Raised tiles: each one rises where it stands, and its shadow grows with it instead of travelling.
+            springX.cancel();
+            springY.cancel();
+            glass.setTranslationX(x);
+            glass.setTranslationY(y);
+            if (!sameTile) {
+                glass.animate().cancel();
+                glass.setAlpha(0f);
+                glass.setScaleX(1f / scale);
+                glass.setScaleY(1f / scale);
+                glass.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(advancedEffects ? 220 : 260)
+                        .setInterpolator(focusOvershoot ? new android.view.animation.OvershootInterpolator(advancedEffects ? 0.7f : 1.6f)
+                                : new android.view.animation.DecelerateInterpolator(1.5f)).start();
+            }
         } else if (!animations) {
             springX.cancel();
             springY.cancel();
@@ -2211,7 +2244,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             // fade out left the grid on plain black.
             showGlowOnly(position);
             // Scroll just enough so the whole glass (not only the tile) is visible.
-            revealRect.set(0, -(int) pad * 2, item.getWidth(), item.getHeight() + (int) pad);
+            int edge = (int) (6 * density);
+            revealRect.set(0, -edge * 2, item.getWidth(), item.getHeight() + edge);
             grid.requestChildRectangleOnScreen(item, revealRect, reducedMotion);
         }
         dimOthers();
@@ -2224,7 +2258,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         RecyclerView.ViewHolder vh = grid.findViewHolderForAdapterPosition(pos);
         View card = vh == null ? null : vh.itemView.findViewById(R.id.card);
         if (card == null || card.getWidth() <= 0 || !card.isFocused()) return;
-        float pad = 6f * density;
+        float pad = glass.pad();
         float scale = adapter.focusScale();
         int w = (int) (card.getWidth() * scale + 2 * pad);
         int h = (int) (card.getHeight() * scale + 2 * pad);
@@ -2443,8 +2477,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         }
     };
 
-    /** The way the last focus move went, on screen: -1 left (or up), 1 right (or down), 0 not that way. */
-    private int heroWay, heroWayY;
+    /** The way the last focus move went, on screen: -1 left, 1 right, 0 up or down. */
+    private int heroWay;
 
     private final Rect rowClip = new Rect();
     private RowDots rowDots;
@@ -2492,6 +2526,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             else if (heroBanner.getAlpha() < BACKDROP_ALPHA) heroBanner.animate().alpha(BACKDROP_ALPHA).setDuration(300).start();
             return;
         }
+        if (bandSwap != null) bandSwap.end();
         heroBannerNext.animate().cancel();
         final ImageView in = heroBannerNext, out = heroBanner;
         placeHeroCard(in, band);
@@ -2505,22 +2540,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             out.setAlpha(0f);
             out.setImageDrawable(null);
         } else {
-            // The new band comes from the side the remote moves to while the old one leaves the other way: a crossfade
-            // with a short slide, each view fading alone (no offscreen layer), then nothing moves any more.
-            android.view.animation.Interpolator ease = new android.view.animation.PathInterpolator(0.2f, 0f, 0f, 1f);
-            in.setScaleX(1f);
-            in.setScaleY(1f);
-            in.setTranslationX(heroWay * 36 * density);
-            in.setTranslationY(heroWayY * 18 * density);
-            in.animate().alpha(BACKDROP_ALPHA).translationX(0f).translationY(0f).setDuration(340)
-                    .setInterpolator(ease).start();
-            out.animate().alpha(0f).translationX(-heroWay * 28 * density).translationY(-heroWayY * 14 * density)
-                    .setDuration(220).setInterpolator(ease).withEndAction(() -> {
-                        out.setImageDrawable(null);
-                        out.setForeground(null);
-                    }).start();
-            // The light lies on the band's exact shape: it is masked by the band's own picture.
-            if (heroMotion != null) heroMotion.shine(in, band.light, heroWay, 160);
+            swapBands(in, out);
+            if (heroMotion != null) heroMotion.shine(in, band.face(bandType), heroBanners.style().innerRadius, heroWay, 160);
         }
         heroBanner = in;
         heroBannerNext = out;
@@ -2539,6 +2560,57 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         }
     }
 
+    private ValueAnimator bandSwap;
+
+    /**
+     * One app's band gives way to the next. The card stays put and whole: the new artwork dissolves in over the old one,
+     * which leaves only once covered, so nothing shows through. The old name is gone before the new one comes in from
+     * the side the remote moves to, so two names are never read at once.
+     */
+    private void swapBands(ImageView in, ImageView out) {
+        final Band.Picture next = (Band.Picture) in.getDrawable();
+        final Band.Picture last = out.getDrawable() instanceof Band.Picture ? (Band.Picture) out.getDrawable() : null;
+        final float lastName = last == null ? 0f : last.nameAlpha();
+        final float from = heroWay * 26 * density;
+        final android.view.animation.Interpolator ease = new android.view.animation.PathInterpolator(0.2f, 0f, 0f, 1f);
+        in.setTranslationZ(1f);   // over the one it replaces
+        out.setTranslationZ(0f);
+        in.setAlpha(BACKDROP_ALPHA);
+        next.card(0f);
+        next.name(0f, from);
+        ValueAnimator swap = ValueAnimator.ofFloat(0f, 460f);   // milliseconds
+        swap.setDuration(460);
+        swap.setInterpolator(null);
+        swap.addUpdateListener(a -> {
+            float ms = (float) a.getAnimatedValue();
+            next.card(span(ms, 0, 240));
+            float t = ease.getInterpolation(span(ms, 90, 460));
+            next.name(span(ms, 90, 290), from * (1f - t));
+            if (last != null) {
+                last.name(lastName * (1f - span(ms, 0, 90)), -from * 0.4f * span(ms, 0, 90));
+                last.card(1f - span(ms, 240, 400));
+            }
+        });
+        swap.addListener(new android.animation.AnimatorListenerAdapter() {
+            @Override
+            public void onAnimationEnd(android.animation.Animator a) {
+                next.card(1f);
+                next.name(1f, 0f);
+                out.setAlpha(0f);
+                out.setImageDrawable(null);
+                out.setForeground(null);
+                if (bandSwap == a) bandSwap = null;
+            }
+        });
+        bandSwap = swap;
+        swap.start();
+    }
+
+    /** Where ms lies between two moments, 0 to 1. */
+    static float span(float ms, float start, float end) {
+        return Math.max(0f, Math.min(1f, (ms - start) / (end - start)));
+    }
+
     /** The band in its room; layout only when that moves. */
     private void placeHeroCard(ImageView view, Band band) {
         int top = heroRoomTop + Math.max(0, (heroRoomH - band.height) / 2);
@@ -2549,9 +2621,9 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     }
 
     /** This app's band with its name, as far from the side as the dock's own edge. */
-    private android.graphics.drawable.Drawable bandPicture(Band band) {
+    private Band.Picture bandPicture(Band band) {
         if (bandType == null) {
-            bandType = new Band.Type(UiFont.get(this, R.string.font_light), getColor(R.color.ui_text), 62 * density, density,
+            bandType = new Band.Type(UiFont.get(this, R.string.font_medium), getColor(R.color.ui_text), 59 * density, density,
                     getResources().getBoolean(R.bool.rtl_menu_bar));
         }
         return band.drawable(bandType);
@@ -2673,13 +2745,23 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
      * over the screen is one texture. It is painted once in white and tinted with the app's colour,
      * so changing apps neither repaints it on the CPU (about 11 ms) nor uploads it again.
      */
+    /** The plain Home's light is a LightField; the cinematic shelf and glow_style horizon keep their own. */
+    private boolean lightField() {
+        return !cinematic && !Config.GLOW_HORIZON.equals(glowStyle);
+    }
+
     private void setAmbient(int color) {
         if (color == ambientColor && ambient.getBackground() != null) return;
         ambientColor = color;
+        if (lightField()) {
+            LightField field = (LightField) ambient.getBackground();
+            if (field == null) ambient.setBackground(field = new LightField(lightAppearance, getResources().getBoolean(R.bool.rtl_menu_bar)));
+            field.show(color);
+            return;
+        }
         BitmapDrawable glow = (BitmapDrawable) ambient.getBackground();
         if (glow == null) {
-            int w = cinematic || Config.GLOW_HORIZON.equals(glowStyle) ? 480 : 1;
-            int h = cinematic || Config.GLOW_HORIZON.equals(glowStyle) ? 270 : 1;
+            int w = 480, h = 270;
             Bitmap bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
             Canvas canvas = new Canvas(bmp);
             Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -2692,7 +2774,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                         new int[]{0xA6FFFFFF, 0x47FFFFFF, 0x00FFFFFF},
                         new float[]{0f, 0.5f, 1f},
                         Shader.TileMode.CLAMP));
-            } else if (Config.GLOW_HORIZON.equals(glowStyle)) {
+            } else {
                 // The colour washes down from the top edge and fades out three quarters of the way down,
                 // with a brighter band along the top like light over a horizon.
                 paint.setShader(new LinearGradient(0, 0, 0, h * 0.75f,
@@ -2705,11 +2787,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                         new int[]{0x40FFFFFF, 0x00FFFFFF},
                         null,
                         Shader.TileMode.CLAMP));
-            } else {
-                paint = null;
             }
-            if (paint != null) canvas.drawRect(0, 0, w, h, paint);
-            else bmp = AmbientGlow.mask(lightAppearance ? 0x80 : 0x4D);
+            canvas.drawRect(0, 0, w, h, paint);
             glow = new BitmapDrawable(getResources(), bmp);
             glow.setGravity(Gravity.FILL);
             ambient.setBackground(glow);
@@ -2725,6 +2804,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     }
 
     private void transitionAmbient(int color) {
+        // Already heading for this colour: let it arrive (ambientColor is the goal here, not the colour on screen).
+        if (color == ambientColor && ambientAnimator != null && lightField()) return;
         // A rapid focus change continues from the colour actually displayed on screen.
         stopAmbientAnimation();
         ambient.animate().cancel();
@@ -2733,6 +2814,17 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             return;
         }
         ambient.animate().alpha(1f).setDuration(180).start();
+        if (lightField() && ambient.getBackground() instanceof LightField) {
+            LightField field = (LightField) ambient.getBackground();
+            ambientColor = color;
+            field.aim(color);
+            ambientAnimator = ValueAnimator.ofFloat(0f, 1f);
+            ambientAnimator.setDuration(560);
+            ambientAnimator.setInterpolator(new android.view.animation.PathInterpolator(0.3f, 0f, 0.2f, 1f));
+            ambientAnimator.addUpdateListener(a -> field.glide((float) a.getAnimatedValue()));
+            ambientAnimator.start();
+            return;
+        }
         ambientAnimator = ValueAnimator.ofObject(new ArgbEvaluator(), ambientColor, color);
         ambientAnimator.setDuration(420);
         ambientAnimator.addUpdateListener(animation -> setAmbient((int) animation.getAnimatedValue()));
@@ -2804,6 +2896,12 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             ambient.setAlpha(0f);
             heroArt.setAlpha(0f);
         }
+    }
+
+    static String capitalised(String s) {
+        if (s.isEmpty()) return s;
+        int first = s.offsetByCodePoints(0, 1);
+        return s.substring(0, first).toUpperCase(Locale.getDefault()) + s.substring(first);
     }
 
     private void hideGlass() {

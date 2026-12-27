@@ -124,12 +124,17 @@ rows under the dock, a solid dock band, animations on and advanced effects off, 
 older version saved on the TV for those are dropped at start (`FixedLayout`). A theme's `config.json` can
 still set them.
 
-**The band.** Between the clock and the dock, the focused app: a light of its banner's main colour with no outline,
-that dissolves into the screen on every side, and standing sharp in it the banner on a card and the app's name in line
-with the clock. It is the screen's one light: the glow behind Home is centred on it and takes its colour, and so do the
-glass dock and, in light, the focus frame. In dark the colours are deepened, so it lights the room without dazzling. It
-slides in from the side the remote moves to. One light effect (a beam, a halo or a light coming down) is drawn for each
-visit to Home and plays once over every band of that visit; the next visit has another. At rest Home draws nothing.
+**The band.** Between the clock and the dock, the focused app: its name in large letters in line with the clock and,
+across from it, its banner on a card that ends where the dock does. The whole screen is bathed in the app's colour:
+three pools of neighbouring hues that run into each other from side to side and melt into the background towards the
+bottom, with no shape or edge (`LightField`). They stay deep in dark and pale in light behind the words, so the text
+reads on any app's colour. From one app to the next the colours glide, the new artwork dissolves in over the old one on
+a card that stays put, and the old name is gone before the new one comes in from the side the remote moves to. One light
+effect (a beam, a bloom or a light coming down) is drawn for each visit to Home and plays once on every card of that
+visit; the next visit has another. At rest Home draws nothing.
+
+**The focused tile** rises: it grows and casts a soft shadow of its app's colour, with a fine white edge instead of a
+frame (`glass_style` `lift`; `halo`, `rim` and `glass` keep the frame).
 
 Going down, each row takes the dock's place under the band, which follows the focused app; dots at the right edge say
 which row this is, with a chevron where more rows lie.

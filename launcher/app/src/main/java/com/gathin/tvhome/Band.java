@@ -11,27 +11,26 @@ import android.graphics.drawable.Drawable;
 import android.text.TextPaint;
 
 /**
- * The focused app on Home, between the clock and the dock: a light of its colour with no outline, that dissolves into
- * the screen on every side, and standing sharp in it its banner on a card, and its name in line with the clock. The light is a tiny picture the GPU stretches (it has nothing sharp to lose)
- * and only the card is kept at full size, so an app costs about 1 MB instead of 4 and all of them stay ready.
+ * The focused app on Home, between the clock and the dock: its name in large letters in line with the clock and, across
+ * from it, its banner on a card that ends where the dock does. The colour around them is the screen's own (LightField).
  */
 final class Band {
-    /** The light, a fraction of the band's size; its alpha is the light's exact shape (HeroMotion plays through it). */
-    final Bitmap light;
+    /** The card with its shadow, which takes shadow pixels on each side. */
     private final Bitmap card;
+    private final int shadow;
     private final String name;
     final int width, height;
 
-    Band(Bitmap light, Bitmap card, String name, int width, int height) {
-        this.light = light;
+    Band(Bitmap card, int shadow, String name, int width, int height) {
         this.card = card;
+        this.shadow = shadow;
         this.name = name == null ? "" : name;
         this.width = width;
         this.height = height;
     }
 
     int kilobytes() {
-        return (light.getWidth() * light.getHeight() + card.getWidth() * card.getHeight()) * 4 / 1024 + 1;
+        return card.getWidth() * card.getHeight() * 4 / 1024 + 1;
     }
 
     /** The name's look: Home's own face and ink, the side margin, the screen's density and whether it reads right to left. */
@@ -50,25 +49,52 @@ final class Band {
         }
     }
 
+    /** Where the card itself (without its shadow) stands in the band. */
+    RectF face(Type type) {
+        float w = card.getWidth() - 2 * shadow, h = card.getHeight() - 2 * shadow, top = (height - h) / 2f - 5 * type.density;
+        float left = type.rtl ? type.margin : width - type.margin - w;
+        return new RectF(left, top, left + w, top + h);
+    }
+
     /** A drawable of this band for one view. */
-    Drawable drawable(Type type) {
+    Picture drawable(Type type) {
         return new Picture(type);
     }
 
-    private final class Picture extends Drawable {
+    final class Picture extends Drawable {
         private final Type type;
         private final String title;
         private final TextPaint big = new TextPaint(Paint.ANTI_ALIAS_FLAG);
-        private final Paint smooth = new Paint(Paint.FILTER_BITMAP_FLAG);
-        private final RectF whole = new RectF();
+        private final RectF face;
+        private final Paint cardPaint = new Paint();
+        private float shift;
+
+        /** How much of the card shows, 0 to 1. */
+        void card(float alpha) {
+            cardPaint.setAlpha(Math.round(255 * alpha));
+            invalidateSelf();
+        }
+
+        /** How much of the name shows, and how far it is from its place, in pixels. */
+        void name(float alpha, float shift) {
+            big.setAlpha(Math.round(255 * alpha));
+            this.shift = shift;
+            invalidateSelf();
+        }
+
+        float nameAlpha() {
+            return big.getAlpha() / 255f;
+        }
+
 
         Picture(Type type) {
             this.type = type;
-            float room = (width - card.getWidth()) / 2f - type.margin;   // between the margin and the card's shadow
+            face = face(type);
+            float room = face.width() > 0 ? width - 2 * type.margin - face.width() - 40 * type.density : width;
             big.setTypeface(type.face);
             big.setColor(type.ink);
-            big.setTextSize(48 * type.density);
-            big.setLetterSpacing(-0.015f);
+            big.setTextSize(62 * type.density);
+            big.setLetterSpacing(-0.025f);
             float w = big.measureText(name);
             if (w > room) big.setTextSize(big.getTextSize() * Math.max(0.6f, room / w));
             title = android.text.TextUtils.ellipsize(name, big, room, android.text.TextUtils.TruncateAt.END).toString();
@@ -76,12 +102,10 @@ final class Band {
 
         @Override
         public void draw(Canvas c) {
-            whole.set(getBounds());
-            c.drawBitmap(light, null, whole, smooth);
-            float cx = whole.centerX(), cy = whole.centerY();
-            c.drawBitmap(card, Math.round(cx - card.getWidth() / 2f), Math.round(cy - card.getHeight() / 2f), null);
-            float x = type.rtl ? whole.right - type.margin - big.measureText(title) : whole.left + type.margin;
-            c.drawText(title, x, cy - (big.ascent() + big.descent()) / 2f, big);
+            float x0 = getBounds().left, y0 = getBounds().top;
+            c.drawBitmap(card, Math.round(x0 + face.left - shadow), Math.round(y0 + face.top - shadow), cardPaint);
+            float x = type.rtl ? x0 + width - type.margin - big.measureText(title) : x0 + type.margin;
+            if (big.getAlpha() > 0) c.drawText(title, x + shift, y0 + face.centerY() - (big.ascent() + big.descent()) / 2f, big);
         }
 
         @Override

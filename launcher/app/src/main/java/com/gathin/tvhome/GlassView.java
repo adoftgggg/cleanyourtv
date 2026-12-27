@@ -34,6 +34,7 @@ public class GlassView extends View {
     private boolean halo;
     /** Rim width in dp. The glow carries the app's colour; the rim stays white for contrast on any artwork. */
     private static final float RIM_DP = 3f;
+    private static final float LIFT_RIM_DP = 2f;
     /** The dark line's width in dp; it sits on the tile's own edge, the white rim just outside it. */
     private static final float EDGE_DP = 2.5f;
 
@@ -53,6 +54,41 @@ public class GlassView extends View {
         // move it without replaying clipPath and the glow on every frame. That path is
         // software-rendered on the MT5895 and is what makes the highlight crawl.
         setLayerType(LAYER_TYPE_HARDWARE, null);
+    }
+
+    /** glass_style lift: no frame to speak of; the tile stands off the screen on a soft shadow of its app's colour. */
+    private boolean lift;
+    /** The shadow around the tile's hole, made once per size: tinting and drawing it costs one textured quad. */
+    private android.graphics.Bitmap shadow;
+    private final Paint tint = new Paint();
+    private float shadowRadius;
+
+    /** The room kept around the tile for the glow or the shadow, in pixels. */
+    float pad() {
+        return (lift ? 30f : 6f) * density;
+    }
+
+    private void makeShadow() {
+        int w = getWidth(), h = getHeight();
+        if (w <= 0 || h <= 0) return;
+        if (shadow != null && shadow.getWidth() == w && shadow.getHeight() == h && shadowRadius == radius) return;
+        shadowRadius = radius;
+        shadow = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ALPHA_8);
+        Canvas c = new Canvas(shadow);
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        p.setMaskFilter(new android.graphics.BlurMaskFilter(19 * density, android.graphics.BlurMaskFilter.Blur.NORMAL));
+        float dy = 9 * density;
+        c.drawRoundRect(rect.left + 2 * density, rect.top + dy, rect.right - 2 * density, rect.bottom + dy, radius, radius, p);
+        p.setMaskFilter(null);
+        p.setXfermode(new android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.CLEAR));
+        c.drawRoundRect(rect, radius, radius, p);   // the tile is under this view: nothing may darken it
+    }
+
+    /** The shadow's colour: the app's, deep in light like a cast shadow, brighter in dark where only light shows. */
+    private int shadowColor() {
+        boolean plain = glowRgb == 0xFFFFFF || BandTone.neutral(0xFF000000 | glowRgb);
+        if (light) return plain ? 0x80141C28 : 0x9E000000 | BandTone.frame(0xFF000000 | glowRgb) & 0xFFFFFF;
+        return plain ? 0xB3000000 : 0xB3000000 | glowRgb;
     }
 
     /** Light appearance: the frame takes the app's colour, as a white one is lost on a pale background. */
@@ -84,6 +120,7 @@ public class GlassView extends View {
     void setStyle(String style) {
         flat = Config.GLASS_RIM.equals(style) || Config.GLASS_HALO.equals(style);
         halo = Config.GLASS_HALO.equals(style);
+        lift = Config.GLASS_LIFT.equals(style);
         rim.setStrokeWidth(RIM_DP * density);
         invalidate();
     }
@@ -102,8 +139,20 @@ public class GlassView extends View {
 
     @Override
     protected void onDraw(Canvas canvas) {
-        float inset = 6f * density;   // room for the glow
+        float inset = pad();   // room for the glow
         rect.set(inset, inset, getWidth() - inset, getHeight() - inset);
+        if (lift) {
+            makeShadow();
+            tint.setColor(shadowColor());
+            if (shadow != null) canvas.drawBitmap(shadow, 0, 0, tint);
+            // A fine white edge, as light catches the side of a raised plate.
+            float half = LIFT_RIM_DP * density / 2f;
+            rim.setStrokeWidth(2 * half);
+            rim.setColor(0xFFFFFFFF);
+            ring.set(rect.left - half, rect.top - half, rect.right + half, rect.bottom + half);
+            canvas.drawRoundRect(ring, radius + half, radius + half, rim);
+            return;
+        }
 
         // Outer glow: thin rings across the inset, each a little fainter, so it fades out smoothly. Three wide
         // strokes left visible bands once the glow took an app's colour at a stronger alpha. The hardware layer

@@ -1,0 +1,146 @@
+package com.gathin.tvhome;
+
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.ColorFilter;
+import android.graphics.Paint;
+import android.graphics.PixelFormat;
+import android.graphics.drawable.Drawable;
+
+/**
+ * The light Home is bathed in: three pools of the focused app's colour that run into each other from one side of the
+ * screen to the other and melt into the background towards the bottom, so no shape or edge shows anywhere. The pools
+ * never move; only their colours do, which makes the change from one app to the next one continuous glide that a new
+ * press can redirect at any moment. A small picture, recomputed only while the colours glide, stretched by the GPU.
+ */
+final class LightField extends Drawable {
+    static final int W = 160, H = 90, POOLS = 3;
+
+    /** For each pixel: the three pools' shares (they add up to 256), then the light's strength, 0 to 255. */
+    private final short[] weights;
+    private final int[] from = new int[POOLS], to = new int[POOLS], now = new int[POOLS];
+    private final int[] px = new int[W * H];
+    private final Bitmap picture = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888);
+    private final Paint smooth = new Paint(Paint.FILTER_BITMAP_FLAG);
+    private final boolean light;
+
+    /** @param rtl the screen reads right to left, so its artwork, where the light is strongest, is on the left */
+    LightField(boolean light, boolean rtl) {
+        this.light = light;
+        weights = weights(rtl);
+    }
+
+    static short[] weights(boolean rtl) {
+        // Centre and spread of each pool, as shares of the screen: behind the words, above, behind the artwork.
+        float[][] pool = {{0.02f, 0.45f, 0.42f}, {0.42f, 0.00f, 0.36f}, {0.86f, 0.36f, 0.40f}};
+        short[] out = new short[W * H * (POOLS + 1)];
+        float[] g = new float[POOLS];
+        for (int y = 0; y < H; y++) {
+            float v = (y + 0.5f) / H;
+            float t = Math.max(0f, Math.min(1f, (v - 0.22f) / 0.76f));
+            float strength = 1f - t * t * (3f - 2f * t);
+            for (int x = 0; x < W; x++) {
+                float u = (x + 0.5f) / W, sum = 0f;
+                if (rtl) u = 1f - u;
+                for (int i = 0; i < POOLS; i++) {
+                    float dx = (u - pool[i][0]) / pool[i][2], dy = (v - pool[i][1]) / (pool[i][2] * 1.3f);
+                    g[i] = (float) Math.exp(-(dx * dx + dy * dy)) + 1e-4f;
+                    sum += g[i];
+                }
+                int at = (y * W + x) * (POOLS + 1), left = 256;
+                for (int i = 0; i < POOLS - 1; i++) {
+                    int share = Math.round(256 * g[i] / sum);
+                    out[at + i] = (short) share;
+                    left -= share;
+                }
+                out[at + POOLS - 1] = (short) left;
+                out[at + POOLS] = (short) Math.round(255 * strength);
+            }
+        }
+        return out;
+    }
+
+    /**
+     * The three pools' colours for an app: neighbouring hues, never one flat tint. Behind the words they stay deep in
+     * dark and pale in light, so white or ink reads on them whatever the app; the artwork's side is the vivid one.
+     */
+    static int[] palette(int color, boolean light) {
+        if (BandTone.neutral(color)) {
+            return light ? new int[] {0xFFE6ECF6, 0xFFEFF3F9, 0xFFC6D2E4} : new int[] {0xFF242C3A, 0xFF1A202B, 0xFF3C4A60};
+        }
+        float[] k = BandTone.hsv(color);
+        float before = (k[0] + 352f) % 360f, after = (k[0] + 4f) % 360f;
+        if (light) {
+            return new int[] {BandTone.rgb(before, k[1] * 0.26f, 1f), BandTone.rgb(k[0], k[1] * 0.17f, 1f),
+                    BandTone.rgb(after, k[1] * 0.46f, 1f)};
+        }
+        float v = Math.max(0.5f, k[2]);
+        return new int[] {BandTone.rgb(before, k[1] * 0.92f, v * 0.36f), BandTone.rgb(k[0], k[1] * 0.9f, v * 0.24f),
+                BandTone.rgb(after, k[1] * 0.94f, v * 0.60f)};
+    }
+
+    /** Heads for this app's colours from the ones on screen; glide(1) or show() gets there. */
+    void aim(int color) {
+        System.arraycopy(now, 0, from, 0, POOLS);
+        System.arraycopy(palette(color, light), 0, to, 0, POOLS);
+    }
+
+    /** This app's colours at once. */
+    void show(int color) {
+        aim(color);
+        glide(1f);
+    }
+
+    void glide(float t) {
+        for (int i = 0; i < POOLS; i++) now[i] = mix(from[i], to[i], t);
+        fill(px, weights, now);
+        picture.setPixels(px, 0, W, 0, 0, W, H);
+        invalidateSelf();
+    }
+
+    static int mix(int a, int b, float t) {
+        if (t >= 1f) return b;
+        int out = 0xFF000000;
+        for (int s = 16; s >= 0; s -= 8) {
+            int p = (a >> s) & 0xFF, q = (b >> s) & 0xFF;
+            out |= Math.round(p + (q - p) * t) << s;
+        }
+        return out;
+    }
+
+    /** The picture: each pixel its pools' mix. The rounding is dithered, which breaks the rings of a slow gradient. */
+    static void fill(int[] px, short[] weights, int[] c) {
+        int r0 = (c[0] >> 16) & 0xFF, g0 = (c[0] >> 8) & 0xFF, b0 = c[0] & 0xFF;
+        int r1 = (c[1] >> 16) & 0xFF, g1 = (c[1] >> 8) & 0xFF, b1 = c[1] & 0xFF;
+        int r2 = (c[2] >> 16) & 0xFF, g2 = (c[2] >> 8) & 0xFF, b2 = c[2] & 0xFF;
+        int seed = 0x2545F491;   // the same grain every time: it must not shimmer while the colours glide
+        for (int i = 0, w = 0; i < px.length; i++, w += POOLS + 1) {
+            seed ^= seed << 13;
+            seed ^= seed >>> 17;
+            seed ^= seed << 5;
+            int n = seed & 0xFF, a = weights[w], b = weights[w + 1], d = weights[w + 2];
+            px[i] = weights[w + 3] << 24
+                    | (r0 * a + r1 * b + r2 * d + n) >> 8 << 16
+                    | (g0 * a + g1 * b + g2 * d + n) >> 8 << 8
+                    | (b0 * a + b1 * b + b2 * d + n) >> 8;
+        }
+    }
+
+    @Override
+    public void draw(Canvas canvas) {
+        canvas.drawBitmap(picture, null, getBounds(), smooth);
+    }
+
+    @Override
+    public void setAlpha(int alpha) {
+    }
+
+    @Override
+    public void setColorFilter(ColorFilter filter) {
+    }
+
+    @Override
+    public int getOpacity() {
+        return PixelFormat.TRANSLUCENT;
+    }
+}
