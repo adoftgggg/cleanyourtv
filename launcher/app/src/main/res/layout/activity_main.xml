@@ -30,37 +30,6 @@
         android:layout_height="match_parent"
         android:alpha="0" />
 
-    <!-- The focused dock app's band, centred between the clock and the app's name (HeroBanner): its artwork blurred to
-         fill it, the banner itself sharp in the middle. Two views so one app's band fades into the next; only they
-         fade, never this full-screen frame, which would need an offscreen buffer. -->
-    <FrameLayout
-        android:id="@+id/heroBackdrop"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:visibility="gone"
-        android:importantForAccessibility="no">
-
-        <ImageView
-            android:id="@+id/heroBanner"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_gravity="top|center_horizontal"
-            android:layout_marginTop="112dp"
-            android:alpha="0"
-            android:scaleType="center"
-            android:importantForAccessibility="no" />
-
-        <ImageView
-            android:id="@+id/heroBannerNext"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_gravity="top|center_horizontal"
-            android:layout_marginTop="112dp"
-            android:alpha="0"
-            android:scaleType="center"
-            android:importantForAccessibility="no" />
-    </FrameLayout>
-
     <!-- Race-weekend panel (a theme's race_calendar, see RaceWeekend): in the free space under the clock,
          shown only from shortly before a weekend's first session until the race is over. Updated once a
          minute with the clock, never animated. -->

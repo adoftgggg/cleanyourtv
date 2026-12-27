@@ -164,18 +164,11 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     /** config.xml cinematic_white_focus: the cinematic shelf keeps the white highlight. */
     private boolean cinematicWhiteFocus;
     private ImageView heroArt;
-    /** The focused dock app's TV banner, faded behind the shelf on the right (heroBackdrop, HeroBanner). */
-    private View heroBackdrop;
-    /** The banner on screen and the one the next app fades in on; they swap on every change. */
-    private ImageView heroBanner, heroBannerNext;
-    /** The app whose banner is wanted (null: none), and the one heroBanner shows. */
-    private String heroBannerWanted, heroBannerKey;
-    private HeroBanner heroBanners;
-    /** The card shows whole: sharp artwork, not a watermark. */
-    private static final float BACKDROP_ALPHA = 1f;
-    /** Where the card may sit, set by showHeroBanner: the room's top and height, and the side margin. */
-    private int heroRoomTop, heroRoomH, heroInset;
-    /** The light appearance (Appearance), read once: tiles, glow and the card follow it. */
+    /** Each tile's own colour, and the light that passes over its logo when it gets the focus. */
+    private TileLight tileLight;
+    /** The clock stands large in the room above the dock (enlargeClock) and the dock's tile alone names the app. */
+    private boolean clockHero;
+    /** The light appearance (Appearance), read once: tiles and glow follow it. */
     private boolean lightAppearance;
     /** config.xml cinematic_dots: false leaves the dock position dots out of the cinematic shelf. */
     private boolean heroDotsShown = true;
@@ -335,6 +328,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     };
     /** wait_storage: true until storage has mounted or the timeout fires, then false for the rest of the process. */
     private boolean waitingForStorage;
+    private static boolean storageSettled;
     private final Runnable storageTimeout = () -> onStorageMounted();
     private final BroadcastReceiver storageReceiver = new BroadcastReceiver() {
         @Override
@@ -406,6 +400,9 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         @Override
         public void onAvailable(@NonNull Network network) {
             handler.post(MainActivity.this::updateWifiLabel);
+            handler.post(() -> {
+                if (homeWeather != null) homeWeather.retryNow();
+            });
         }
 
         @Override
@@ -457,6 +454,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             // Updates send REMOVED followed by ADDED; keep the tile until the new APK is ready.
             if (Intent.ACTION_PACKAGE_REMOVED.equals(intent.getAction())
                     && intent.getBooleanExtra(Intent.EXTRA_REPLACING, false)) return;
+            if (!appsChanged()) return;
             // In the background this only marks the tiles stale; onResume rebuilds them once.
             if (!tileRefresh.onPackagesChanged()) return;
             reloadApps(false);
@@ -474,6 +472,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             updateClockVisibility();
             clockRefresh.start();   // the wall clock was set: line the redraw up with the new minute
             clockArrived();
+            if (homeWeather != null) homeWeather.retryNow();
         }
     };
     /** Keeps the Home clocks moving on Android before 12 when the firmware stops ACTION_TIME_TICK (see ClockRefresh). */
@@ -587,13 +586,10 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         heroMeta = findViewById(R.id.heroMeta);
         heroDots = findViewById(R.id.heroDots);
         heroArt = findViewById(R.id.heroArt);
-        heroBackdrop = findViewById(R.id.heroBackdrop);
-        heroBanner = findViewById(R.id.heroBanner);
-        heroBannerNext = findViewById(R.id.heroBannerNext);
         // What this activity's resources were built with (LauncherLocale.wrap): auto's day or night, at that moment.
         lightAppearance = (getResources().getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
                 == android.content.res.Configuration.UI_MODE_NIGHT_NO;
-        heroBanners = new HeroBanner(this, handler, this::onHeroBanner, heroCardStyle());
+        tileLight = new TileLight(handler);
         glass.setLight(lightAppearance);
         cinematic = cfg.cinematicHome;
         glowStyle = cfg.glowStyle;
@@ -673,6 +669,11 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             lunarDate.setTextSize(11f);
             date.setPadding(0, (int) (4 * density), 0, 0);
         }
+        // This fork: the room above the dock is the clock's, unless something else of Home needs it.
+        clockHero = dockRow && !singleRow && cfg.dockTitle && !cinematic && !cfg.topMenu && !shamsi && !lunar && !showStats
+                && !cfg.dateBelowClock && raceCalendar.isEmpty() && gameDay == null
+                && !getResources().getBoolean(R.bool.rtl_menu_bar);
+        if (clockHero) enlargeClock(cfg.dockBand);
         vpnApp = cfg.vpnApp;
         vpnPill = cfg.vpnPill && !cfg.topMenu;
         btnVpn = findViewById(R.id.btnVpn);
@@ -747,6 +748,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             @Override
             public void onChildViewAttachedToWindow(@NonNull View v) {
                 v.setAlpha(tileAlpha(grid.getChildAdapterPosition(v)));
+                veil(v, grid.getChildAdapterPosition(v), false);
             }
 
             @Override
@@ -768,7 +770,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                     AnimationUtils.loadAnimation(this, R.anim.tile_enter), 0.06f));
         }
         adapter = new AppAdapter(this, this, COLUMNS, cfg);
-        adapter.bandNames = dockRow && !singleRow && heroBanner != null;
+        adapter.hideNames = dockRow && !singleRow;
         dockApps = cfg.dockApps;
         fillDockLeavesSlots = !cfg.fillDock;
         Order savedOrder = Order.load(Order.file(this));
@@ -839,6 +841,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         grid.addOnScrollListener(new RecyclerView.OnScrollListener() {
             @Override
             public void onScrolled(@NonNull RecyclerView rv, int dx, int dy) {
+                if (dy != 0) dimOthers();   // with the rows' fade
                 if (!glassShown) return;
                 glassTargetY -= dy;
                 glassScrollShift -= dy;
@@ -1031,13 +1034,14 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             foldLabels = new CharSequence[] {null, getString(R.string.settings), getString(R.string.launcher_settings)};
             foldInk = btnWifi.getTextColors();
             foldMotion = new android.animation.ValueAnimator[folding.length];
+            wifiMaxWidth = btnWifi.getMaxWidth();
             // Open as laid out: Wi-Fi named, the two settings pills icons already (makeIconOnly above, the gear's style).
             foldOpen = new boolean[] {true, false, false};
             for (int i = 1; i < folding.length; i++) {
                 folding[i].setSingleLine(true);   // while a pill narrows its name stays on one line, under the fade
                 folding[i].setContentDescription(foldLabels[i]);
             }
-            View.OnFocusChangeListener fold = (v, focused) -> handler.post(() -> unfoldPill(true));
+            View.OnFocusChangeListener fold = (v, focused) -> handler.post(() -> unfoldPill());
             for (TextView pill : folding) pill.setOnFocusChangeListener(fold);
             root.post(this::giveWeatherItsRoom);
             unfolded = btnWifi.getVisibility() == View.VISIBLE ? btnWifi : null;
@@ -1053,6 +1057,15 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                 button.setOnFocusChangeListener((view, focused) -> view.animate()
                         .scaleX(focused ? 1.04f : 1f).scaleY(focused ? 1.04f : 1f)
                         .setDuration(reducedMotion ? Motion.REDUCED_MS : 160).start());
+            }
+            if (folding != null) {
+                for (TextView pill : folding) {   // they fold as well as grow
+                    pill.setOnFocusChangeListener((view, focused) -> {
+                        view.animate().scaleX(focused ? 1.04f : 1f).scaleY(focused ? 1.04f : 1f)
+                                .setDuration(reducedMotion ? Motion.REDUCED_MS : 160).start();
+                        handler.post(() -> unfoldPill());
+                    });
+                }
             }
         }
         if (festive) applyFestiveSkin((TextView) btnInputs, (TextView) btnSettings);
@@ -1080,7 +1093,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                 registerReceiver(wakeReceiver, new IntentFilter(Intent.ACTION_SCREEN_ON));
             }
         }
-        if (cfg.waitStorage) {
+        if (cfg.waitStorage && !storageSettled) {
             waitingForStorage = true;
             IntentFilter storageFilter = new IntentFilter();
             storageFilter.addAction(Intent.ACTION_MEDIA_MOUNTED);
@@ -1265,7 +1278,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         handler.postDelayed(focusGuard, 1_500);
         promptsPaused = false;
         if (grid.getAdapter() == null) grid.setAdapter(adapter);   // dropped by onTrimMemory
-        switch (tileRefresh.onResume(packagesChangedSinceRebuild())) {
+        switch (tileRefresh.onResume(packagesChangedSinceRebuild() && appsChanged())) {
             case REBUILD:
                 tilesReady = false;
                 reloadApps(true);
@@ -1493,7 +1506,10 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         final String returnKey = lastFocusedKey;
         final int returnSlot = lastFocused;
         final boolean restoreFocus = appLibrary == null && (animate || grid.hasFocus());
-        if (restoreFocus) {
+        // Back to the same tiles, or an app came, went or was updated under somebody's eyes: the focus and the light stay
+        // as they are, and only the tiles that differ change.
+        final boolean quiet = glassShown && (!animate || !rebuild);
+        if (restoreFocus && !quiet) {
             glassShown = false;
             glass.setAlpha(0f);
             heroShown = false;
@@ -1501,7 +1517,6 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             ambient.setAlpha(0f);
             heroArt.animate().cancel();
             heroArt.setAlpha(0f);
-            hideHeroBanner();
         }
         if (rebuild) reloadTiles();
         if (animate && entrance && animations && !reducedMotion) {
@@ -1525,6 +1540,17 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             startPendingSettingsReorder();
             showCardPrompt();
         }
+    }
+
+    /** The apps the tiles were built from (AppAdapter.installed). */
+    private String tilesFrom = "";
+
+    /** True when the tiles would come out differently now; if not, the changes so far are done with. */
+    private boolean appsChanged() {
+        int sequence = currentPackageSequence(packageSequence);
+        if (!adapter.installed().equals(tilesFrom)) return true;
+        packageSequence = sequence;
+        return false;
     }
 
     /** True when PackageManager reports apps changed since the last rebuild (one binder call). */
@@ -1551,8 +1577,11 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         final List<Cards.Card> none = Collections.emptyList();
         // An updated app may bring new artwork; the backdrop is cheap to make again.
         heroArtCache.clear();
-        dropHeroBanners(false);
+        tileLight.clear();
         heroArtKey = null;
+        // Read before the apps are: one that changes meanwhile is then seen as a change.
+        final int sequence = currentPackageSequence(packageSequence);
+        final String installed = adapter.installed();
         // One LEANBACK query for both the tiles and the card checks.
         final List<ResolveInfo> leanback = getPackageManager().queryIntentActivities(
                 new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LEANBACK_LAUNCHER), 0);
@@ -1561,7 +1590,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         adapter.reload(cards.isEmpty() ? none : CardFeature.run(() -> Cards.shown(cards), none), leanback);
         lastFocusedKey = returnKey;
         lastFocused = returnSlot;
-        packageSequence = currentPackageSequence(packageSequence);
+        tilesFrom = installed;
+        packageSequence = sequence;
     }
 
     /**
@@ -1613,7 +1643,11 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         hero.animate().cancel();
         ambient.animate().cancel();
         heroArt.animate().cancel();
-        if (bandSwap != null) bandSwap.end();
+        if (heroShown) {   // what was still fading in is there when Home comes back
+            hero.setAlpha(1f);
+            hero.setTranslationX(0f);
+            if (ambientGlow) ambient.setAlpha(1f);
+        }
         handler.removeCallbacks(minuteTick);
         handler.removeCallbacks(openWhenOnline);
         startPending = null;   // leaving Home before the network came back: the boot's app stays closed
@@ -1664,7 +1698,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         grid.setAdapter(null);
         grid.getRecycledViewPool().clear();
         heroArtCache.clear();
-        dropHeroBanners(true);
+        tileLight.clear();
         heroArtKey = null;
         wallpaperPlayer.releaseForMemoryPressure();
         tileRefresh.invalidate();
@@ -1691,6 +1725,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     private void onStorageMounted() {
         if (!waitingForStorage) return;
         waitingForStorage = false;
+        storageSettled = true;
         handler.removeCallbacks(storageTimeout);
         unregisterReceiver(storageReceiver);
         reloadApps(false);
@@ -1707,10 +1742,9 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         if (gameDay != null) gameDay.shutdown();
         if (homeWeather != null) homeWeather.shutdown();
         if (autoUpdate != null) autoUpdate.shutdown();
-        heroBanners.shutdown();
+        tileLight.shutdown();
         handler.removeCallbacks(coverWatch);
-        if (bandSwap != null) bandSwap.end();
-        handler.removeCallbacks(bandsAhead);
+        handler.removeCallbacks(tilesAhead);
         unregisterReceiver(packageReceiver);
         if (openOnStartOnWake) unregisterReceiver(wakeReceiver);
         if (waitingForStorage) {
@@ -1808,7 +1842,10 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             }
         }
         if (back) {
-            if (!down) endReorder();
+            if (!down) {
+                endReorder();
+                refocusAfterLayout(lastFocused);   // back to its row's place, its colour and its light
+            }
             return true;
         }
         int pos = focusedTilePosition();
@@ -1858,6 +1895,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         adapter.setReordering(true);
         if (adapter.hasEmptySlots()) reloadTiles();   // every position must hold a tile that can move
         reordering = true;
+        clockAside(true);
         orderAtStart = adapter.movableKeys();
         glass.setAccent(REORDER_ACCENT);
         btnReorder.setActivated(true);
@@ -1889,6 +1927,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             if (!down) {
                 if (dockEditAppKey != null) {
                     endReorder();   // "Add to dock" cancelled before a place was chosen
+                    refocusAfterLayout(lastFocused);
                 } else if (dockEditSlot >= 0) {
                     int slot = dockEditSlot;
                     dockEditSlot = -1;
@@ -1982,8 +2021,37 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     private void dimOthers() {
         for (int i = 0; i < grid.getChildCount(); i++) {
             View item = grid.getChildAt(i);
-            item.setAlpha(tileAlpha(grid.getChildAdapterPosition(item)));
+            int pos = grid.getChildAdapterPosition(item);
+            item.setAlpha(tileAlpha(pos) * rowAlpha(item));
+            veil(item, pos, true);
         }
+    }
+
+    /** How dark the veil over the other tiles is while one has the focus, on a light Home and on a dark one. */
+    private static final float VEIL_LIGHT = 0.14f, VEIL_DARK = 0.34f;
+
+    /** While a tile has the focus the others go a little darker, so it stands out from across the room. */
+    private void veil(View item, int pos, boolean fade) {
+        View veil = item.findViewById(R.id.veil);
+        if (veil == null) return;   // the App library's row
+        boolean on = glassShown && !reordering && pos != RecyclerView.NO_POSITION && pos != lastFocused;
+        if (veil.getTag() != null && on == (boolean) veil.getTag()) return;
+        veil.setTag(on);
+        veil.forceHasOverlappingRendering(false);   // one plain colour: drawn see-through, not by way of an offscreen buffer
+        float alpha = !on ? 0f : lightAppearance ? VEIL_LIGHT : VEIL_DARK;
+        veil.animate().cancel();
+        if (fade && animations && !reducedMotion) veil.animate().alpha(alpha).setDuration(180).start();
+        else veil.setAlpha(alpha);
+    }
+
+    /** How far a row may rise above the dock's place, in dp: it has faded out by then, and is cut off there. */
+    private static final int ROW_FADE_DP = 40;
+
+    /** A row on its way up out of the dock's place melts away instead of being cut by an edge nobody sees. */
+    private float rowAlpha(View item) {
+        if (!dockRow || singleRow || reordering) return 1f;
+        float above = grid.getPaddingTop() + 6 * density - item.getTop();
+        return Math.max(0f, Math.min(1f, 1f - above / (ROW_FADE_DP * density)));
     }
 
     /** A tile's alpha: the carried tile stays bright; every other tile is dim while reordering, including after a
@@ -1992,15 +2060,18 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         if (movingKey != null) {
             return pos != RecyclerView.NO_POSITION && movingKey.equals(adapter.keyAt(pos)) ? 1f : 0.45f;
         }
+        if (reordering && !dockEditing && pos == lastFocused) return 1f;   // the one OK would pick up
         float alpha = GridNavigation.idleAlpha(pos, COLUMNS, dockEditing, dockEditSlot, reordering);
-        if (alpha < 1f || reordering) return alpha;
-        // While a tile has focus the others step back, so the focused one is obvious from across the room.
-        if (glassShown && pos != RecyclerView.NO_POSITION && pos != lastFocused) return lightAppearance ? 0.94f : UNFOCUSED_ALPHA;
-        return 1f;
+        return alpha;
     }
 
-    /** The other tiles' brightness while one has focus. */
-    private static final float UNFOCUSED_ALPHA = 0.86f;   // lower, white tiles turned a dirty grey
+    /** While reordering, all the rows are on screen and take the large clock's room. */
+    private void clockAside(boolean away) {
+        if (!clockHero) return;
+        clockBlock.animate().cancel();
+        if (animations && !reducedMotion && inFront) clockBlock.animate().alpha(away ? 0f : 1f).setDuration(180).start();
+        else clockBlock.setAlpha(away ? 0f : 1f);
+    }
 
     /** Ends the mode and saves the order if it changed since the mode started. */
     private void endReorder() {
@@ -2010,6 +2081,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         dockEditAppKey = null;
         drop();
         reordering = false;
+        clockAside(false);
         dimOthers();   // drop() ran while reordering was still on; restore full brightness now the mode is off
         adapter.setReordering(false);
         glass.setAccent(festive ? festival.accentColor() : 0);
@@ -2149,11 +2221,6 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
 
     @Override
     public void onTileFocused(int position, View card) {
-        if (position != lastFocused) {
-            boolean sameRow = COLUMNS > 0 && position / COLUMNS == lastFocused / COLUMNS;
-            heroWay = sameRow ? Integer.signum(position - lastFocused) * (getResources().getBoolean(R.bool.rtl_app_grid) ? -1 : 1) : 0;
-            heroWayY = sameRow ? 0 : Integer.signum(position - lastFocused);
-        }
         lastFocused = position;
         lastFocusedKey = adapter.keyAt(position);
         // Focus restored before the first layout (cold start): the tile has no size yet, and the glass
@@ -2189,6 +2256,13 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         glassCardW = card.getWidth();
         glassCardRect.set(r);
         boolean sameTile = glassShown && glassPosition == position;
+        String key = adapter.keyAt(position);
+        tileLight.read(key, card);   // before the colour is asked for below
+        if (!sameTile && animations && !reducedMotion && !reordering) tileLight.focused(key, card);
+        // The tiles one press away are read once the remote rests, so running along the dock never waits for them.
+        handler.removeCallbacks(tilesAhead);
+        aheadStep = 0;
+        handler.postDelayed(tilesAhead, 380);
         glassPosition = position;
         glassTargetX = x;
         glassTargetY = y;
@@ -2205,6 +2279,9 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             springY.cancel();
             glass.setTranslationX(x);
             glass.setTranslationY(y);
+            glass.animate().cancel();
+            glass.setScaleX(1f);   // it may have been hidden while still growing with its tile
+            glass.setScaleY(1f);
             if (animations && !reducedMotion) glass.animate().alpha(1f).setDuration(180).start();
             else glass.setAlpha(1f);
             glassShown = true;
@@ -2215,7 +2292,9 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             glass.setTranslationX(x);
             glass.setTranslationY(y);
             if (!sameTile) {
-                leaveShadow();
+                // From one row to another the tile left behind goes away with its row, and its shadow at once with it.
+                if (Math.abs(leaving.y - y) < density) leaveShadow();
+                else if (glassLeft != null) glassLeft.animate().alpha(0f).setDuration(0).start();
                 glass.animate().cancel();
                 glass.setAlpha(0f);
                 glass.setScaleX(1f / scale);
@@ -2234,11 +2313,16 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             springY.animateToFinalPosition(y - glassScrollShift);
         }
         View item = (View) card.getParent();
-        // This fork: with the band above the dock, every row takes the dock's place in turn, under the band, which
-        // follows the focused app; the rows that move up are cut off just under the band.
-        boolean bandRows = dockRow && !singleRow && heroBanner != null && !reordering;
-        if (bandRows) clipRowsUnderBand();
-        if (dockRow && (singleRow || position < COLUMNS || bandRows)) {
+        // This fork: every row takes the dock's place in turn; the rows that move up are cut off just above it, clear
+        // of the clock.
+        boolean rowsInTurn = dockRow && !singleRow && !reordering;
+        if (rowsInTurn) {
+            clipRowsAboveDock();
+        } else if (grid.getClipBounds() != null) {   // reordering: rows stand above the dock's place too
+            grid.setClipBounds(null);
+            rowClip.setEmpty();
+        }
+        if (dockRow && (singleRow || position < COLUMNS || rowsInTurn)) {
             // Dock: park it at the bottom of the screen and show the top shelf for this app. In a single row
             // every tile is in the dock's row, which never scrolls vertically.
             int decoratedTop = item.getTop() - (int) (6 * density);
@@ -2251,7 +2335,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                 else grid.smoothScrollBy(0, dy);
             }
             showHero(position, scroll ? r.top - dy : r.top);
-            if (bandRows) showRowDots(position, (scroll ? r.top - dy : r.top) + r.height() / 2f);
+            if (rowsInTurn) showRowDots(position, (scroll ? r.top - dy : r.top) + r.height() / 2f);
         } else {
             // Below the dock (or in a plain grid) the glow follows the tile without the big name; letting it
             // fade out left the grid on plain black.
@@ -2318,13 +2402,17 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
 
     // ---- top shelf -------------------------------------------------------------------------------
 
+    private String heroLabel;
+
     private void showHero(int position, float dockTopInRoot) {
         String label = adapter.labelAt(position);
         int color = appColor(position);
         float y = dockTopInRoot - 14 * density - 26 * density - hero.getHeight();
-        boolean changed = !label.contentEquals(heroName.getText());
+        // Against the name last asked for, not the one shown: that one only changes once its fade is over, and going
+        // there and back faster left the other app's colour behind the screen.
+        boolean changed = !label.equals(heroLabel);
+        heroLabel = label;
         if (cinematic && heroArtAlpha > 0f) showHeroArt(position);
-        showHeroBanner(position, dockTopInRoot);
 
         if (!animations || reducedMotion) {
             // Snap the shelf instead of sliding and fading it: each of those frames repaints the
@@ -2454,74 +2542,37 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             art = HeroArt.from(adapter.artworkAt(position));
             if (art != null) heroArtCache.put(key, art);
         }
-        heroArtKey = key;
         final Bitmap next = art;
         if (!animations || reducedMotion || heroArt.getAlpha() == 0f) {
+            heroArtKey = key;
             heroArt.setImageBitmap(next);
             fadeHeroArt(600);
             return;
         }
         heroArt.animate().alpha(0f).setDuration(140).withEndAction(() -> {
+            heroArtKey = key;
             heroArt.setImageBitmap(next);
             heroArt.animate().alpha(heroArtAlpha).setDuration(420).start();
         }).start();
     }
 
-    /**
-     * Shows the focused dock app's TV banner in the room between the top buttons and the dock; an app with only an
-     * icon clears it. Grid rows show none: the dock slides up over that room. The first time an app is focused its
-     * banner is made in the background (HeroBanner), and the other dock apps' with it, so the next focus has it ready.
-     */
-    private void showHeroBanner(int position, float dockTopInRoot) {
-        if (heroBanner == null) return;   // a theme's or vendor's layout without the backdrop
-        String key = adapter.keyAt(position);
-        ComponentName component = adapter.bannerComponentAt(position);
-        if (key == null || component == null) {
-            fadeOutHeroBanner();
-            return;
-        }
-        int screenW = root.getWidth() > 0 ? root.getWidth() : getResources().getDisplayMetrics().widthPixels;
-        // The room: the whole band between the clock's block and the app's name above the dock (where showHero puts
-        // it), as wide as the screen less the name's margin on each side, so the band sits centred.
-        Rect name = new Rect(0, 0, heroName.getWidth(), heroName.getHeight());
-        root.offsetDescendantRectToMyCoords(heroName, name);
-        boolean rtl = getResources().getBoolean(R.bool.rtl_menu_bar);
-        int inset = rtl ? screenW - name.right : name.left;
-        heroInset = inset > 0 && inset < screenW / 4 ? inset : Math.round(60 * density);
-        View header = findViewById(R.id.leftBlock);
-        Rect head = new Rect(0, 0, header != null ? header.getWidth() : 0, header != null ? header.getHeight() : 0);
-        if (header != null) root.offsetDescendantRectToMyCoords(header, head);
-        // Down to just above the dock: the app's name is in the band itself, so the shelf's own name stays hidden.
-        // The light has faded out before the room's edges, so the room runs from under the clock to behind the dock.
-        int top = Math.max(Math.round(80 * density), head.bottom - Math.round(6 * density));
-        int height = Math.max(Math.round(110 * density), Math.round(dockTopInRoot + 2 * density) - top);
-        // A few pixels' difference between two rows is the same room: the band stays still, and its cache is kept (a
-        // new size throws every band away).
-        if (heroRoomH <= 0 || Math.abs(top - heroRoomTop) > 24 * density || Math.abs(height - heroRoomH) > 24 * density) {
-            heroRoomTop = top;
-            heroRoomH = height;
-        }
-        heroBanners.setRoom(screenW, heroRoomH);
-        heroBannerWanted = key;
-        heroBanners.request(key, component, adapter.labelAt(position));
-        // The bands one press away are made once the remote rests, so holding a direction never queues work the
-        // focused app would have to wait behind.
-        handler.removeCallbacks(bandsAhead);
-        handler.postDelayed(bandsAhead, 380);
-    }
-
-    /** Paints the bands of the apps to the right, left, below and above the focused one. */
-    private final Runnable bandsAhead = () -> {
-        if (isDestroyed() || adapter == null || heroBannerWanted == null) return;
-        for (int step : new int[] {1, -1, COLUMNS, -COLUMNS}) {
-            int i = lastFocused + step;
-            if (i < 0 || i >= adapter.appCount()) continue;
-            heroBanners.request(adapter.keyAt(i), adapter.bannerComponentAt(i), adapter.labelAt(i));
+    private int aheadStep;
+    /** Reads the tiles beside, below and above the focused one, one per pass so no frame has two of them. */
+    private final Runnable tilesAhead = new Runnable() {
+        @Override
+        public void run() {
+            int[] steps = {1, -1, COLUMNS, -COLUMNS};
+            if (isDestroyed() || aheadStep >= steps.length) {
+                aheadStep = 0;
+                return;
+            }
+            int i = lastFocused + steps[aheadStep++];
+            RecyclerView.ViewHolder vh = i < 0 || i >= adapter.appCount() ? null : grid.findViewHolderForAdapterPosition(i);
+            View card = vh == null ? null : vh.itemView.findViewById(R.id.card);
+            if (card != null && card.getVisibility() == View.VISIBLE) tileLight.read(adapter.keyAt(i), card);
+            handler.postDelayed(this, 60);
         }
     };
-
-    /** The way the last focus move went, on screen: -1 left (or up), 1 right (or down), 0 not that way. */
-    private int heroWay, heroWayY;
 
     private final Rect rowClip = new Rect();
     private RowDots rowDots;
@@ -2545,157 +2596,12 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         else rowDots.setY(y);
     }
 
-    /** Rows scrolled above the dock's place are cut off under the band, leaving room for the focus zoom. */
-    private void clipRowsUnderBand() {
-        int top = Math.max(0, grid.getPaddingTop() - Math.round(16 * density));
+    /** Rows scrolled above the dock's place are cut off, once they have faded (rowAlpha). */
+    private void clipRowsAboveDock() {
+        int top = Math.max(0, grid.getPaddingTop() - Math.round(ROW_FADE_DP * density));
         if (rowClip.top == top && rowClip.right == grid.getWidth() && rowClip.bottom == grid.getHeight()) return;
         rowClip.set(0, top, grid.getWidth(), grid.getHeight());
         grid.setClipBounds(rowClip);
-    }
-
-    /** HeroBanner has this app's banner: if it is still the one wanted, fade it in over the one on screen. */
-    private void onHeroBanner(String key, Band band) {
-        if (isDestroyed() || heroBanner == null || !key.equals(heroBannerWanted)) return;
-        if (band == null) {
-            fadeOutHeroBanner();
-            return;
-        }
-        boolean animate = animations && !reducedMotion;
-        heroBackdrop.setVisibility(View.VISIBLE);
-        heroName.setVisibility(View.INVISIBLE);   // the band carries the app's name
-        heroBanner.animate().cancel();
-        if (key.equals(heroBannerKey)) {   // back to the same app: no swap, only bring it back
-            if (!animate) heroBanner.setAlpha(BACKDROP_ALPHA);
-            else if (heroBanner.getAlpha() < BACKDROP_ALPHA) heroBanner.animate().alpha(BACKDROP_ALPHA).setDuration(300).start();
-            return;
-        }
-        if (bandSwap != null) {   // in the middle of a change: the new one starts from what is on screen, not from its end
-            bandSwap.removeAllListeners();
-            bandSwap.cancel();
-            bandSwap = null;
-        }
-        heroBannerNext.animate().cancel();
-        final ImageView in = heroBannerNext, out = heroBanner;
-        placeHeroCard(in, band);
-        in.setImageDrawable(bandPicture(band));
-        if (!animate) {
-            in.setAlpha(BACKDROP_ALPHA);
-            in.setScaleX(1f);
-            in.setScaleY(1f);
-            in.setTranslationX(0f);
-            in.setTranslationY(0f);
-            out.setAlpha(0f);
-            out.setImageDrawable(null);
-        } else {
-            swapBands(in, out);
-        }
-        heroBanner = in;
-        heroBannerNext = out;
-        heroBannerKey = key;
-        // First time this app's band is made: the light behind it and the focus frame take the band's exact colour.
-        if (lastFocused >= 0 && key.equals(adapter.keyAt(lastFocused))) {
-            int color = appColor(lastFocused);
-            if (ambientGlow && heroShown && color != ambientColor) {
-                if (animate) transitionAmbient(color);
-                else setAmbient(color);
-            }
-            if (appGlow && !festive && !reordering && color != glassAccent) {
-                glassAccent = color;
-                glass.setAccent(color);
-            }
-        }
-    }
-
-    private ValueAnimator bandSwap;
-
-    /** One app's band gives way to the next, inside one picture (Band.Picture): one card and one shadow at any moment. */
-    private void swapBands(ImageView in, ImageView out) {
-        final Band.Picture next = (Band.Picture) in.getDrawable();
-        next.replace(out.getAlpha() > 0f && out.getDrawable() instanceof Band.Picture ? (Band.Picture) out.getDrawable() : null,
-                heroWay, heroWayY);
-        in.setAlpha(BACKDROP_ALPHA);
-        out.setAlpha(0f);
-        out.setImageDrawable(null);
-        ValueAnimator swap = ValueAnimator.ofFloat(0f, Band.WHOLE_MS);
-        swap.setDuration(Band.WHOLE_MS);
-        swap.setInterpolator(null);
-        swap.addUpdateListener(a -> next.step((float) a.getAnimatedValue()));
-        swap.addListener(new android.animation.AnimatorListenerAdapter() {
-            @Override
-            public void onAnimationEnd(android.animation.Animator a) {
-                next.step(Band.WHOLE_MS);
-                if (bandSwap == a) bandSwap = null;
-            }
-        });
-        bandSwap = swap;
-        swap.start();
-    }
-
-    /** The band in its room; layout only when that moves. */
-    private void placeHeroCard(ImageView view, Band band) {
-        int top = heroRoomTop + Math.max(0, (heroRoomH - band.height) / 2);
-        ViewGroup.MarginLayoutParams lp = (ViewGroup.MarginLayoutParams) view.getLayoutParams();
-        if (lp.topMargin == top) return;
-        lp.topMargin = top;
-        view.setLayoutParams(lp);
-    }
-
-    /** This app's band with its name, as far from the side as the dock's own edge. */
-    private Band.Picture bandPicture(Band band) {
-        if (bandType == null) {
-            bandType = new Band.Type(UiFont.get(this, R.string.font_medium), getColor(R.color.ui_text), 59 * density, density,
-                    getResources().getBoolean(R.bool.rtl_menu_bar));
-        }
-        return band.drawable(bandType);
-    }
-
-    private Band.Type bandType;
-
-    /** The band's look in this appearance: rounded like the tiles, a soft shadow, a rim that keeps its edge. */
-    private HeroBanner.Style heroCardStyle() {
-        return new HeroBanner.Style(0f, 0, 18 * density, 8 * density,
-                getColor(R.color.hero_card_shadow), getColor(R.color.hero_card_fill), getColor(R.color.hero_card_rim),
-                22 * density, lightAppearance);
-    }
-
-    /** Fades the banner out but keeps it, so coming back to the same app only fades it in again. */
-    private void fadeOutHeroBanner() {
-        heroBannerWanted = null;
-        heroName.setVisibility(View.VISIBLE);
-        if (bandSwap != null) bandSwap.end();
-        if (heroBanner == null || heroBackdrop.getVisibility() != View.VISIBLE) return;
-        if (!animations || reducedMotion) {
-            hideHeroBanner();
-            return;
-        }
-        heroBannerNext.animate().cancel();
-        heroBannerNext.setAlpha(0f);
-        heroBanner.animate().cancel();
-        heroBanner.animate().alpha(0f).setDuration(200).withEndAction(() -> {
-            if (heroBannerWanted == null) heroBackdrop.setVisibility(View.GONE);
-        }).start();
-    }
-
-    private void hideHeroBanner() {
-        heroBannerWanted = null;
-        heroName.setVisibility(View.VISIBLE);
-        if (bandSwap != null) bandSwap.end();
-        if (heroBanner == null) return;
-        heroBanner.animate().cancel();
-        heroBannerNext.animate().cancel();
-        heroBanner.setAlpha(0f);
-        heroBannerNext.setAlpha(0f);
-        heroBackdrop.setVisibility(View.GONE);
-    }
-
-    /** Drops every banner (apps changed, or memory is short); releaseImages also lets go of the one on screen. */
-    private void dropHeroBanners(boolean releaseImages) {
-        heroBanners.clear();
-        heroBannerKey = null;
-        if (!releaseImages || heroBanner == null) return;
-        hideHeroBanner();
-        heroBanner.setImageDrawable(null);
-        heroBannerNext.setImageDrawable(null);
     }
 
     /** The weather add-on answered: show its line above the date, or hide the line when it has nothing recent. */
@@ -2771,7 +2677,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     }
 
     private void setAmbient(int color) {
-        if (color == ambientColor && ambient.getBackground() != null) return;
+        // The light field is always set: leaving Home may have stopped it half way to this very colour.
+        if (color == ambientColor && ambient.getBackground() != null && !lightField()) return;
         ambientColor = color;
         if (lightField()) {
             LightField field = (LightField) ambient.getBackground();
@@ -2820,14 +2727,15 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     /** The app's colour as its band shows it, or the tile's until that band has been painted. */
     private int appColor(int position) {
         int tile = adapter.ambientColorAt(position);
-        return heroBanners == null ? tile : heroBanners.color(adapter.keyAt(position), tile);
+        return tileLight == null ? tile : tileLight.color(adapter.keyAt(position), tile);
     }
 
     private void transitionAmbient(int color) {
         // Already heading for this colour: let it arrive (ambientColor is the goal here, not the colour on screen).
         if (color == ambientColor && ambientAnimator != null && lightField()) return;
         // A rapid focus change continues from the colour actually displayed on screen.
-        stopAmbientAnimation();
+        if (ambientAnimator != null) ambientAnimator.cancel();
+        ambientAnimator = null;
         ambient.animate().cancel();
         if (color == ambientColor) {
             ambient.animate().alpha(1f).setDuration(180).start();
@@ -2852,10 +2760,11 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     }
 
     private void stopAmbientAnimation() {
-        if (ambientAnimator != null) {
-            ambientAnimator.cancel();
-            ambientAnimator = null;
-        }
+        if (ambientAnimator == null) return;
+        // The light arrives at the colour it was gliding to; left half way, nothing would ever finish it.
+        if (lightField() && ambientAnimator.isStarted()) ambientAnimator.end();
+        else ambientAnimator.cancel();
+        ambientAnimator = null;
     }
 
     /**
@@ -2863,12 +2772,11 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
      * name above the dock does not show (every grid tile has its name underneath).
      */
     private void showGlowOnly(int position) {
-        int color = adapter.ambientColorAt(position);
+        int color = appColor(position);
         stopAmbientAnimation();
         hero.animate().cancel();
         ambient.animate().cancel();
         hero.setAlpha(0f);
-        fadeOutHeroBanner();
         // Cinematic shelf: the backdrop follows the focused app on every row, not only the dock.
         if (cinematic && heroArtAlpha > 0f) {
             showHeroArt(position);
@@ -2940,7 +2848,6 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         ambient.animate().cancel();
         heroArt.animate().cancel();
         heroShown = false;
-        fadeOutHeroBanner();
         if (animations && !reducedMotion) {
             hero.animate().alpha(0f).setDuration(160).start();
             if (ambientGlow) ambient.animate().alpha(0f).setDuration(300).start();
@@ -3247,6 +3154,38 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             textLp.gravity = ((TextView) text).getGravity() & Gravity.HORIZONTAL_GRAVITY_MASK;
             text.setLayoutParams(textLp);
         }
+    }
+
+    /**
+     * The time in large figures in the room between the top buttons and the dock, the greeting over it, the weather and
+     * the date under it. The name above the dock goes: the focused tile already says which app it is.
+     */
+    private void enlargeClock(boolean band) {
+        LinearLayout block = (LinearLayout) clockBlock;
+        View column = (View) findViewById(R.id.date).getParent();
+        LinearLayout clockRow = (LinearLayout) findViewById(R.id.clock).getParent();
+        findViewById(R.id.clockDivider).setVisibility(View.GONE);
+        clockRow.removeView(column);
+        LinearLayout.LayoutParams under = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        under.setMarginStart(Math.round(5 * density));
+        under.topMargin = -Math.round(2 * density);
+        block.addView(column, under);
+        greeting.setTextSize(TypedValue.COMPLEX_UNIT_SP, 24f);
+        ((TextView) findViewById(R.id.clock)).setTextSize(TypedValue.COMPLEX_UNIT_SP, 132f);
+        ((TextView) findViewById(R.id.ampm)).setTextSize(TypedValue.COMPLEX_UNIT_SP, 28f);
+        weatherLine.setFullSize(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 25f, getResources().getDisplayMetrics()));
+        ((TextView) findViewById(R.id.date)).setTextSize(TypedValue.COMPLEX_UNIT_SP, 21f);
+        // Out of the header, whose height is then the buttons' alone, and into the room itself.
+        ((ViewGroup) block.getParent()).removeView(block);
+        RelativeLayout.LayoutParams buttons = (RelativeLayout.LayoutParams) findViewById(R.id.topButtons).getLayoutParams();
+        buttons.removeRule(RelativeLayout.ALIGN_BOTTOM);
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        // In line with what stands under it: the band's edge, or without a band the tiles' own.
+        int side = Math.round((band ? 56 : 76) * density);
+        if (!band) buttons.setMarginEnd(Math.round(24 * density));
+        lp.setMargins(side, Math.round(32 * density), side, 0);   // the greeting level with the buttons
+        root.addView(block, root.indexOfChild(hero) + 1, lp);
+        hero.setVisibility(View.INVISIBLE);   // keeps its height, which the dock's place is worked out from
     }
 
     /** Centre the one-row header when the greeting and extra date lines are absent (#2265). */
@@ -3824,7 +3763,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
      * moves along the buttons.
      */
     private void giveWeatherItsRoom() {
-        if (weatherLine == null || isDestroyed()) return;
+        if (weatherLine == null || clockHero || isDestroyed()) return;   // the large clock's lines have the whole width
         float widest = 0f;
         for (CharSequence name : foldLabels) {
             if (name != null) widest = Math.max(widest, btnWifi.getPaint().measureText(name.toString()));
@@ -3842,14 +3781,14 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
      * their icon; with none focused, Wi-Fi shows its name. Each pill's own width and padding move (its rounded background
      * redrawn at every size, never clipped), its name fading out first when it folds and in last when it unfolds.
      */
-    private void unfoldPill(boolean animate) {
+    private void unfoldPill() {
         if (folding == null || isDestroyed()) return;
         View focus = getCurrentFocus();
         TextView open = btnWifi.getVisibility() == View.VISIBLE ? btnWifi : null;
         for (TextView pill : folding) if (pill == focus) open = pill;
         if (open == unfolded) return;
         unfolded = open;
-        boolean motion = animate && animations && !reducedMotion;
+        boolean motion = animations && !reducedMotion;
         for (int i = 0; i < folding.length; i++) {
             boolean wanted = folding[i] == open;
             if (foldOpen[i] == wanted) continue;
@@ -3885,7 +3824,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             pill.measure(View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
                     View.MeasureSpec.makeMeasureSpec(icon, View.MeasureSpec.EXACTLY));
             toW = pill.getMeasuredWidth();
-            if (pill == btnWifi) toW = Math.min(toW, Math.round(180 * density));
+            if (pill == btnWifi) toW = Math.min(toW, wifiMaxWidth);
         }
         if (!motion || fromW <= 0) {
             finishFold(pill, open, name);
@@ -3926,16 +3865,22 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         move.start();
     }
 
+    /** The Wi-Fi pill's widest, as its layout or wifi_label_width sets it: folding it lifts that limit. */
+    private int wifiMaxWidth;
+
     /** The pill at rest: named and sized to its text, or a 42dp round icon that still tells talkback its name. */
     private void finishFold(TextView pill, boolean open, CharSequence name) {
         pill.setTextColor(foldInk);
         if (pill == btnWifi) pill.setEllipsize(TextUtils.TruncateAt.END);   // a long network name, at rest
         if (open) {
+            if (pill == btnWifi) pill.setMaxWidth(wifiMaxWidth);
             pill.getLayoutParams().width = ViewGroup.LayoutParams.WRAP_CONTENT;
             pill.setPaddingRelative(Math.round(16 * density), 0, Math.round(20 * density), 0);
             pill.setCompoundDrawablePadding(Math.round(9 * density));
             pill.requestLayout();
         } else {
+            // The network may have changed while the pill was closing.
+            if (pill == btnWifi && !TextUtils.isEmpty(pill.getText())) name = pill.getText();
             makeIconOnly(pill);
             pill.setContentDescription(name);
             pill.requestLayout();
@@ -4540,6 +4485,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         }
         if (rows.getChildCount() == 0) {
             Toast.makeText(this, R.string.no_inputs, Toast.LENGTH_SHORT).show();
+            openPopup = null;   // never shown, so nothing would clear it
             return;
         }
 

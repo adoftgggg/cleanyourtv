@@ -187,6 +187,23 @@ final class HomeWeather {
                 ctx.getString(sky(cache.getInt("dcode_" + i, 3), true)).toLowerCase(Locale.getDefault())};
     }
 
+    /** The network or the right time has just arrived (seconds after a cold start): a try that failed before it is done again. */
+    void retryNow() {
+        if (!running) return;
+        if (fetching) {
+            again = true;
+            return;
+        }
+        if (cache.getLong("failed_ms", 0) == 0 && fresh(cache.getLong("at_ms", 0), System.currentTimeMillis())) {
+            onChange.run();   // hidden so far when the clock was still at its old date
+        }
+        cache.edit().remove("failed_ms").apply();
+        refresh();
+    }
+
+    /** retryNow() came while a fetch was under way: if that one fails, try once more at once. */
+    private boolean again;
+
     private void refresh() {
         main.removeCallbacks(tick);
         if (!running || city(ctx).isEmpty()) return;
@@ -236,6 +253,8 @@ final class HomeWeather {
                 main.post(() -> {
                     fetching = false;
                     if (done) onChange.run();
+                    else if (again) cache.edit().remove("failed_ms").apply();
+                    again = false;
                     refresh();
                 });
             });

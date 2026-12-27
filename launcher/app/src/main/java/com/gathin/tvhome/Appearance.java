@@ -82,12 +82,14 @@ final class Appearance {
         double[] place = HomeWeather.place(ctx);
         String lat = place != null ? Double.toString(place[0]) : ctx.getString(R.string.latitude);
         String lon = place != null ? Double.toString(place[1]) : ctx.getString(R.string.longitude);
-        return WallpaperMood.sun(day, lat, lon, ZoneId.systemDefault());
+        int[] sun = WallpaperMood.sun(day, lat, lon, ZoneId.systemDefault());
+        // A city far from the TV's time zone has them before midnight or after the next one.
+        return new int[] {Math.floorMod(sun[0], 24 * 60), Math.floorMod(sun[1], 24 * 60)};
     }
 
-    /** Day from sunrise (included) to sunset (excluded), in minutes of the day. */
+    /** Day from sunrise (included) to sunset (excluded), in minutes of the day; a day may run past midnight. */
     static boolean isDay(int minute, int sunrise, int sunset) {
-        return minute >= sunrise && minute < sunset;
+        return sunrise <= sunset ? minute >= sunrise && minute < sunset : minute >= sunrise || minute < sunset;
     }
 
     /** Config's background_color when no theme sets one: plain black, which the light appearance replaces. */

@@ -14,7 +14,7 @@ public class AppLaunchActivity extends Activity {
         super.onCreate(state);
         try {
             Uri data = getIntent().getData();
-            String pkg = data == null ? null : data.getQueryParameter("id");
+            String pkg = data == null || !data.isHierarchical() ? null : data.getQueryParameter("id");
             if (pkg != null) {
                 Intent launch = getPackageManager().getLeanbackLaunchIntentForPackage(pkg);
                 if (launch == null) launch = getPackageManager().getLaunchIntentForPackage(pkg);

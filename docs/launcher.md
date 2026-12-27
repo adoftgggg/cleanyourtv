@@ -128,30 +128,34 @@ right the rows, each with its current value at the far end, in four groups. Top 
     weather city and the order of the apps stay.
 
 This fork fixes Home's layout in `config.xml` and offers no row to change it: four apps per row, no grid
-rows under the dock, a solid dock band, animations on and advanced effects off, no wallpaper. Choices an
+rows under the dock, no band around the dock (`dock_band`), animations on and advanced effects off, no wallpaper. Choices an
 older version saved on the TV for those are dropped at start (`FixedLayout`). A theme's `config.json` can
 still set them.
 
-**The band.** Between the clock and the dock, the focused app: its name in large letters in line with the clock and,
-across from it, its banner on a card that ends where the dock does. The whole screen is bathed in the app's colour:
+**The clock.** Between the top buttons and the dock, the time in large figures, with the greeting over it and the
+weather and the date under it. The focused tile alone says which app it is: no name and no second picture repeat it.
+With Hebrew, `cinematic_home`, `top_menu`, `single_row`, `show_stats`, `game_day`, a race calendar, a Shamsi or lunar date,
+`date_below_clock` or `dock_title` off, the header stays small, as in the original launcher.
+
+**The light.** The whole screen is bathed in the focused app's colour:
 three pools of neighbouring hues that run into each other from side to side and melt into the background towards the
 bottom, with no shape or edge (`LightField`). They stay deep in dark and pale in light behind the words, so the text
 reads on any app's colour. The pools drift slowly round while Home is on screen; they wait while somebody is moving
 about, and stop after ten minutes without a key.
 
-From one app to the next the colours glide. The card and its shadow never move: inside it the new artwork pushes the old
-one out, the way the remote moves (sideways, up or down), and the old name is gone before the new one comes in. Then one
-soft white light passes over the app's logo, the very same for every app, always from the top left to the bottom right.
-Only the logo takes it, lighting up and spilling a little over its edges: `LogoLight` works out the banner's background
-from its edges, and what differs from it is the logo. A banner that is a picture, with no logo to tell apart, gets none.
+From one app to the next the colours glide, and one soft white light passes over the logo on the focused tile, the very
+same for every app, always from the top left to the bottom right (`TileLight`). Only the logo takes it, lighting up and
+spilling a little over its edges: `LogoLight` works out the tile's background from its edges, and what differs from it is
+the logo. A tile that is a picture, with no logo to tell apart, gets none. It goes out softly as
+soon as the focus moves on.
 
-Moving on before a change is over never cuts it: the next one starts from what is on screen, and the app being pushed out
-finishes its own movement, light included, on its way.
+Apps switch parts of themselves on and off, Netflix at each boot, and Android announces that like an update. Home only
+rebuilds its tiles when an app really came, went or changed version (`AppAdapter.installed`), and then in place.
 
 **The focused tile** rises: it grows and casts a soft shadow of its app's colour, with a fine white edge instead of a
-frame (`glass_style` `lift`; `halo`, `rim` and `glass` keep the frame).
+frame, while the other tiles go a little darker (`glass_style` `lift`; `halo`, `rim` and `glass` keep the frame).
 
-Going down, each row takes the dock's place under the band, which follows the focused app; dots at the right edge say
+Going down, each row takes the dock's place in turn; dots at the right edge say
 which row this is, with a chevron where more rows lie.
 
 **The top bar.** Beside Wi-Fi, a gear opens the TV's own settings and a round button opens Launcher settings.

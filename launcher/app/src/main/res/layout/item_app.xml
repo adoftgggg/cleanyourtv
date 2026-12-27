@@ -47,6 +47,15 @@
             android:textSize="13sp"
             android:fontFamily="@string/font_body"
             android:visibility="gone" />
+
+        <!-- Darkens the tile while another one has the focus (MainActivity.veil). -->
+        <View
+            android:id="@+id/veil"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:alpha="0"
+            android:background="#FF0E1622"
+            android:importantForAccessibility="no" />
     </FrameLayout>
 
     <TextView

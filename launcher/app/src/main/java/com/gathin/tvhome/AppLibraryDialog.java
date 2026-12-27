@@ -69,7 +69,7 @@ final class AppLibraryDialog {
     private final Handler main = new Handler(Looper.getMainLooper());
     /** Icons loaded for this opening, dropped with it. */
     private final Map<String, Drawable> icons = new HashMap<>();
-    private final Set<String> iconsLoading = new HashSet<>();
+    private final java.util.Map<String, List<ImageView>> iconsLoading = new java.util.HashMap<>();
     private final Runnable dismissed;
     private boolean closed;
     /** Only the latest load fills the catalogue, and it shows the popup if an opening is waiting. */
@@ -315,7 +315,15 @@ final class AppLibraryDialog {
         icon.setTag(pkg);
         Drawable cached = icons.get(pkg);
         icon.setImageDrawable(cached);
-        if (cached != null || !iconsLoading.add(pkg)) return;
+        if (cached != null) return;
+        List<ImageView> waiting = iconsLoading.get(pkg);
+        if (waiting != null) {   // the list was filled again meanwhile: this view waits for the same icon
+            waiting.add(icon);
+            return;
+        }
+        waiting = new ArrayList<>();
+        waiting.add(icon);
+        iconsLoading.put(pkg, waiting);
         PackageManager pm = activity.getPackageManager();
         LOADER.execute(() -> {
             Drawable loaded;
@@ -323,12 +331,12 @@ final class AppLibraryDialog {
             catch (RuntimeException unavailable) { loaded = null; }
             Drawable result = loaded;
             main.post(() -> {
-                iconsLoading.remove(pkg);
+                List<ImageView> views = iconsLoading.remove(pkg);
                 if (closed) return;
                 Drawable shown = result != null ? result : activity.getDrawable(R.drawable.ic_apps);
                 icons.put(pkg, shown);
-                // The view may show another app by now; a view bound to it later takes it from the cache.
-                if (pkg.equals(icon.getTag())) icon.setImageDrawable(shown);
+                // A view may show another app by now; a view bound to it later takes it from the cache.
+                for (ImageView view : views) if (pkg.equals(view.getTag())) view.setImageDrawable(shown);
             });
         });
     }

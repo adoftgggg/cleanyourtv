@@ -29,10 +29,17 @@ final class LightField extends Drawable {
     private final Paint smooth = new Paint(Paint.FILTER_BITMAP_FLAG);
     private final boolean light;
 
+    /** Worked out once for all screens (tens of thousands of exponentials), and only read after that; main thread. */
+    private static final short[][][] MADE = new short[2][PLACES][];
+
     /** @param rtl the screen reads right to left, so its artwork, where the light is strongest, is on the left */
     LightField(boolean light, boolean rtl) {
         this.light = light;
-        for (int i = 0; i < PLACES; i++) weights[i] = weights(rtl, i);
+        short[][] known = MADE[rtl ? 1 : 0];
+        for (int i = 0; i < PLACES; i++) {
+            if (known[i] == null) known[i] = weights(rtl, i);
+            weights[i] = known[i];
+        }
     }
 
     static short[] weights(boolean rtl, int place) {

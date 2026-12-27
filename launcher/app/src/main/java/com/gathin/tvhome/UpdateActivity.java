@@ -71,7 +71,16 @@ public final class UpdateActivity extends Activity {
         root.addView(action, actionParams);
         action.setOnClickListener(v -> checkRelease());
         setContentView(root);
-        checkRelease();
+        // Android may stop the app while the permission is being given: go on from there, not from the start.
+        waitingForInstallPermission = state != null && state.getBoolean(WAITING) && Ota.apkFile(this).isFile();
+        if (!waitingForInstallPermission) checkRelease();
+    }
+
+    private static final String WAITING = "waiting_for_permission";
+
+    @Override protected void onSaveInstanceState(Bundle out) {
+        super.onSaveInstanceState(out);
+        out.putBoolean(WAITING, waitingForInstallPermission);
     }
 
     private TextView label(String value, int size, int color) {

@@ -92,21 +92,20 @@ public class ForkLogicTest {
         assertNull(Ota.parseChecksum(null));
     }
 
-    // ---- HeroBanner -----------------------------------------------------------------------------------------------
-
-    @Test public void theBannerFitsTheRoomAt16By9() {
-        assertArrayEquals(new int[] {796, 448}, HeroBanner.fit(864, 448, 0));
-        assertArrayEquals(new int[] {640, 360}, HeroBanner.fit(640, 1000, 0));
+    @Test public void aFarAwayCitysDayMayRunPastMidnight() {
+        assertTrue(Appearance.isDay(23 * 60, 14 * 60, 2 * 60));
+        assertTrue(Appearance.isDay(60, 14 * 60, 2 * 60));
+        assertFalse(Appearance.isDay(3 * 60, 14 * 60, 2 * 60));
     }
 
-    @Test public void theBannerIsNeverBlownUpPastTwoAndAHalfTimes() {
-        assertArrayEquals(new int[] {800, 450}, HeroBanner.fit(1600, 900, 320));
-        assertArrayEquals(new int[] {796, 448}, HeroBanner.fit(864, 448, 1280));
-    }
-
-    @Test public void noRoomNoBanner() {
-        assertNull(HeroBanner.fit(0, 448, 320));
-        assertNull(HeroBanner.fit(864, 0, 320));
+    @Test public void aDateTheMonthDoesNotHaveIsKeptOnItsLastDay() {
+        java.util.List<Celebrations.Day> days = java.util.Arrays.asList(
+                new Celebrations.Day(29, 2, "leap"), new Celebrations.Day(31, 0, "month"));
+        assertEquals("leap", Celebrations.yearly(days, java.time.LocalDate.of(2027, 2, 28)));
+        assertNull(Celebrations.yearly(days, java.time.LocalDate.of(2028, 2, 28)));
+        assertEquals("leap", Celebrations.yearly(days, java.time.LocalDate.of(2028, 2, 29)));
+        assertEquals("month", Celebrations.monthly(days, java.time.LocalDate.of(2027, 4, 30)));
+        assertNull(Celebrations.monthly(days, java.time.LocalDate.of(2027, 5, 30)));
     }
 
     // ---- AutoUpdate and Ota -----------------------------------------------------------------------------------------

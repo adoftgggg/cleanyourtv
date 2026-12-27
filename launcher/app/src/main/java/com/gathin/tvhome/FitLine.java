@@ -19,7 +19,7 @@ public final class FitLine extends TextView {
     private static final float SMALLEST = 0.88f;
 
     private List<String> choices = Collections.emptyList();
-    private final float fullSize;
+    private float fullSize;
     private int room = Integer.MAX_VALUE;
     private int fittedWidth = -1;
 
@@ -31,6 +31,14 @@ public final class FitLine extends TextView {
     void setChoices(List<String> longestFirst) {
         if (longestFirst.equals(choices)) return;
         choices = longestFirst;
+        fittedWidth = -1;
+        requestLayout();
+    }
+
+    /** The normal text size, in pixels. */
+    void setFullSize(float px) {
+        fullSize = px;
+        setTextSize(TypedValue.COMPLEX_UNIT_PX, px);
         fittedWidth = -1;
         requestLayout();
     }

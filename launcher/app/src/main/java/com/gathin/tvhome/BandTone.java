@@ -1,6 +1,6 @@
 package com.gathin.tvhome;
 
-/** The colours of an app's band, from its banner's pixels: pure maths, so it runs in JVM tests. */
+/** An app's own colour, from its tile's pixels, and the shades made from it: pure maths, so it runs in JVM tests. */
 final class BandTone {
     private BandTone() {
     }
@@ -69,10 +69,5 @@ final class BandTone {
         if (neutral(color)) return 0xFF1B2430;
         float[] k = hsv(color);
         return rgb(k[0], Math.max(0.6f, k[1]), Math.min(0.82f, k[2]));
-    }
-
-    /** True when white text reads better than dark ink on this colour. */
-    static boolean dark(int color) {
-        return 0.2126 * ((color >> 16) & 0xFF) + 0.7152 * ((color >> 8) & 0xFF) + 0.0722 * (color & 0xFF) < 165;
     }
 }

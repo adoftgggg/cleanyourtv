@@ -23,13 +23,15 @@ final class AutoUpdate {
     private static final String CHECKED_KEY = "auto_update_checked_ms";
     private static final String TOLD_KEY = "auto_update_permission_told";
     static final long INTERVAL_MS = 24 * 60 * 60_000L;
+    /** After a check that failed: often the first Home of the day, before Wi-Fi is back. */
+    private static final long RETRY_MS = 30 * 60_000L;
 
     private final Activity home;
     private final Handler main;
     private final SharedPreferences prefs;
     private final ExecutorService io = Executors.newSingleThreadExecutor();
     private boolean shown;
-    private boolean busy;
+    private boolean busy, closed;
     /** A checked APK and its version name, waiting for Home to be on screen. */
     private File ready;
     private String readyName;
@@ -67,7 +69,7 @@ final class AutoUpdate {
         }
         long now = System.currentTimeMillis();
         if (busy || !due(prefs.getLong(CHECKED_KEY, 0), now)) return;
-        // Stamped before the check, so a failing network or a crash costs one try a day, never a loop.
+        // Stamped before the check, so a crash costs one try a day, never a loop.
         prefs.edit().putLong(CHECKED_KEY, now).apply();
         busy = true;
         Context app = home.getApplicationContext();
@@ -75,6 +77,7 @@ final class AutoUpdate {
             io.execute(() -> {
                 File apk = null;
                 String name = null;
+                boolean failed = false;
                 try {
                     Ota.Release release = Ota.latest();
                     if (release.versionCode > Ota.installedVersionCode(app)) {
@@ -82,13 +85,19 @@ final class AutoUpdate {
                         name = release.name;
                     }
                 } catch (Exception ignored) {
-                    // No network, GitHub down, or a Release that fails a check: nothing is installed; tomorrow again.
+                    // No network, GitHub down, or a Release that fails a check: nothing is installed; again in a while.
+                    failed = true;
                 }
                 File checked = apk;
                 String checkedName = name;
+                boolean retry = failed;
                 main.post(() -> {
                     busy = false;
+                    if (closed) return;
+                    if (retry) prefs.edit().putLong(CHECKED_KEY, System.currentTimeMillis() - INTERVAL_MS + RETRY_MS).apply();
                     if (checked == null) return;
+                    // Not done until it is offered: if Home is rebuilt or killed first, the next one checks again.
+                    prefs.edit().remove(CHECKED_KEY).apply();
                     ready = checked;
                     readyName = checkedName;
                     if (shown) offer();
@@ -105,12 +114,15 @@ final class AutoUpdate {
 
     void shutdown() {
         shown = false;
+        closed = true;
+        if (busy) prefs.edit().remove(CHECKED_KEY).apply();
         io.shutdownNow();
     }
 
     /** Opens the installer on the checked APK, once; without the install permission, says where to allow it, once. */
     private void offer() {
         if (home.isFinishing() || home.isDestroyed() || !enabled(home)) return;
+        prefs.edit().putLong(CHECKED_KEY, System.currentTimeMillis()).apply();
         File apk = ready;
         String name = readyName;
         if (apk == null || !apk.isFile()) {

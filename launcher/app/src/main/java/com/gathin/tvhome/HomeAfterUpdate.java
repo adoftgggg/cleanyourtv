@@ -14,6 +14,7 @@ public final class HomeAfterUpdate extends BroadcastReceiver {
     @Override
     public void onReceive(Context context, Intent intent) {
         if (!Intent.ACTION_MY_PACKAGE_REPLACED.equals(intent.getAction())) return;
+        Ota.apkFile(context).delete();   // installed: no longer needed
         Intent home = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME);
         ResolveInfo current = context.getPackageManager().resolveActivity(home, 0);
         if (current == null || current.activityInfo == null

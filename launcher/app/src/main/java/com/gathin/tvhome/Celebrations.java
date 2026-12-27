@@ -76,10 +76,15 @@ final class Celebrations {
         return out;
     }
 
+    /** That day of the month; the last one stands in for a day the month does not have (29 February, the 31st). */
+    private static boolean on(int day, LocalDate date) {
+        return day == date.getDayOfMonth() || day > date.lengthOfMonth() && date.getDayOfMonth() == date.lengthOfMonth();
+    }
+
     /** This day's yearly greeting, or null. */
     static String yearly(List<Day> days, LocalDate date) {
         for (Day d : days) {
-            if (d.month == date.getMonthValue() && d.day == date.getDayOfMonth()) return d.greeting;
+            if (d.month == date.getMonthValue() && on(d.day, date)) return d.greeting;
         }
         return null;
     }
@@ -87,7 +92,7 @@ final class Celebrations {
     /** This day's monthly greeting, or null. */
     static String monthly(List<Day> days, LocalDate date) {
         for (Day d : days) {
-            if (d.month == 0 && d.day == date.getDayOfMonth()) return d.greeting;
+            if (d.month == 0 && on(d.day, date)) return d.greeting;
         }
         return null;
     }

@@ -194,8 +194,8 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
     private final boolean singleRow;
     /** config always_show_names: the alpha of an unfocused tile's name (0 hides it). */
     private final float restNameAlpha;
-    /** Home's band names the focused app on every row, so no tile repeats it underneath. */
-    boolean bandNames;
+    /** Every row takes the dock's place in turn, and like the dock's its tiles show no name underneath. */
+    boolean hideNames;
     /** cinematic_home: only then does a launch record the last-opened app the shelf uses. */
     private final boolean cinematic;
     /** Dock order (config.xml dock_apps, or a theme's config.json). */
@@ -259,6 +259,27 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
         // Tiles keep their identity across reload(), so a focused tile stays on its app instead of
         // its view being rebound to whatever app now sits in that slot.
         setHasStableIds(true);
+    }
+
+    /**
+     * Every app that could have a tile, and the very APK it comes from (its folder is new with each update). Apps switch
+     * parts of themselves on and off all the time, Netflix and SmartTube at each boot, and Android announces that like
+     * an update: only when this text changes is there anything new to show.
+     */
+    String installed() {
+        PackageManager pm = ctx.getPackageManager();
+        List<String> all = new ArrayList<>();
+        for (String category : new String[] {Intent.CATEGORY_LEANBACK_LAUNCHER, Intent.CATEGORY_LAUNCHER, Cards.CATEGORY}) {
+            for (ResolveInfo ri : pm.queryIntentActivities(new Intent(Intent.ACTION_MAIN).addCategory(category), 0)) {
+                if (ri.activityInfo == null) continue;
+                all.add(category + ' ' + ri.activityInfo.packageName + '/' + ri.activityInfo.name + ' ' + ri.activityInfo.exported
+                        + ' ' + ri.activityInfo.applicationInfo.sourceDir);
+            }
+        }
+        ResolveInfo store = pm.resolveActivity(new Intent(AMAZON_STORE_ACTION).setPackage(AMAZON_STORE), 0);
+        if (store != null) all.add(AMAZON_STORE_ACTION);
+        Collections.sort(all);
+        return String.join("\n", all);
     }
 
     /**
@@ -537,6 +558,7 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
         if (isLibraryAt(position)) return;
         Holder h = (Holder) holder;
         Entry e = items.get(position);
+        h.card.setForeground(null);   // a light still passing over the tile this view showed before (TileLight)
         if (e.kind == Entry.EMPTY) {
             // A free dock slot keeps its place in the row and the band, but shows nothing and takes no focus.
             h.card.setVisibility(View.INVISIBLE);
@@ -554,7 +576,7 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
         // The dock has no labels, unless always_show_names asks for them (DockDecoration then makes room in the band).
         // In a single row every tile is the dock's kind: the big title above names it.
         boolean dockKind = DockSlots.inDockRow(dockRow, singleRow, position, dockSize);
-        h.name.setVisibility((dockKind || bandNames) && restNameAlpha == 0f ? View.INVISIBLE : View.VISIBLE);
+        h.name.setVisibility((dockKind || hideNames) && restNameAlpha == 0f ? View.INVISIBLE : View.VISIBLE);
         h.inDock = dockKind;
         boolean focused = h.card.isFocused();   // a rebind after reload() can hit the focused tile
         h.name.setAlpha(focused ? 1f : restNameAlpha);
@@ -751,13 +773,6 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
         if (position < 0 || position >= items.size()) return null;
         Entry e = items.get(position);
         return e.banner != null ? e.banner : e.icon;
-    }
-
-    /** The app behind a tile, for Home's backdrop banner (HeroBanner); null for anything that is not an app. */
-    ComponentName bannerComponentAt(int position) {
-        if (position < 0 || position >= items.size()) return null;
-        Entry e = items.get(position);
-        return e.kind == Entry.APP ? e.component : null;
     }
 
     float focusScale() {

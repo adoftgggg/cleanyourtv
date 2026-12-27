@@ -79,16 +79,17 @@ final class Ota {
 
     /**
      * Downloads the Release's APK into the app's cache and checks it (SHA-256, signer, package, versionCode); returns the
-     * checked file, or throws and leaves nothing behind.
+     * checked file, or throws and leaves nothing behind. One at a time, and the file only gets its name once it is
+     * checked: the daily check and the Update screen may both ask.
      */
-    static File download(Context ctx, Release release, Progress progress) throws Exception {
-        File apk = null;
+    static synchronized File download(Context ctx, Release release, Progress progress) throws Exception {
+        File part = null;
         try {
             String checksum = parseChecksum(request(release.checksumUrl));
             if (checksum == null) throw new Exception("Format SHA-256 invalide.");
-            apk = apkFile(ctx);
-            File dir = apk.getParentFile();
-            if (dir != null && !dir.exists() && !dir.mkdirs()) throw new Exception("Impossible de créer le cache OTA.");
+            File apk = apkFile(ctx), dir = apk.getParentFile();
+            if (!dir.isDirectory() && !dir.mkdirs()) throw new Exception("Impossible de créer le cache OTA.");
+            part = new File(dir, "download.part");
             HttpURLConnection c = (HttpURLConnection) new URL(release.apkUrl).openConnection();
             c.setConnectTimeout(15000);
             c.setReadTimeout(30000);
@@ -100,7 +101,7 @@ final class Ota {
                 if (response != 200) throw new Exception("Téléchargement HTTP " + response);
                 int total = c.getContentLength();
                 try (InputStream in = new BufferedInputStream(c.getInputStream());
-                     FileOutputStream out = new FileOutputStream(apk)) {
+                     FileOutputStream out = new FileOutputStream(part)) {
                     byte[] buffer = new byte[32768];
                     long done = 0;
                     int lastPercent = -1;
@@ -116,10 +117,11 @@ final class Ota {
                 c.disconnect();
             }
             if (!toHex(digest.digest()).equals(checksum)) throw new Exception("Échec de vérification SHA-256.");
-            verify(ctx, apk);
+            verify(ctx, part);
+            if (!part.renameTo(apk)) throw new Exception("Impossible d'enregistrer l'APK.");
             return apk;
         } catch (Exception e) {
-            if (apk != null) apk.delete();
+            if (part != null) part.delete();
             throw e;
         }
     }

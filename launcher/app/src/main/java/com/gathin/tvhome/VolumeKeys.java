@@ -49,10 +49,13 @@ final class VolumeKeys {
         if (audio == null) return true;
         if (handler == null) handler = new Handler(Looper.getMainLooper());
         step = new Runnable() {
+            /** A remote that drops out while held never says it was released: the whole range at most. */
+            private int left = 100;
+
             @Override
             public void run() {
                 audio.adjustVolume(direction, AudioManager.FLAG_SHOW_UI);
-                handler.postDelayed(this, REPEAT_INTERVAL_MS);
+                if (--left > 0) handler.postDelayed(this, REPEAT_INTERVAL_MS);
             }
         };
         handler.postDelayed(step, REPEAT_DELAY_MS);
