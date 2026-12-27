@@ -119,11 +119,13 @@
 
         <activity
             android:name=".UpdateActivity"
+            android:configChanges="keyboard|keyboardHidden|navigation"
             android:exported="false"
             android:excludeFromRecents="true"
             android:screenOrientation="landscape" />
         <activity
             android:name=".LauncherSettingsActivity"
+            android:configChanges="keyboard|keyboardHidden|navigation"
             android:exported="false"
             android:excludeFromRecents="true"
             android:screenOrientation="landscape" />

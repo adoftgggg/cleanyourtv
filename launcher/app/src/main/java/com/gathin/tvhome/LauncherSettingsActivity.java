@@ -41,15 +41,18 @@ public final class LauncherSettingsActivity extends Activity {
     /** The settings' own light: no app's colour, a calm blue. */
     static final int SETTINGS_COLOR = 0xFF3F6FE8;
     private LightField light;
+    private boolean motion;
 
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         setContentView(R.layout.activity_launcher_settings);
+        getWindow().setBackgroundDrawable(null);   // the light covers it all
         light = LightField.behind(findViewById(R.id.settingsRoot), SETTINGS_COLOR);
         choices = getSharedPreferences(Config.SETTINGS_NAME, MODE_PRIVATE);
         Config config = Config.load(this);
         clockFormat = config.clockFormat;
+        motion = config.animations && !config.reducedMotion;
         helpTitle = findViewById(R.id.helpTitle);
         helpText = findViewById(R.id.helpText);
         String version = Ota.installedVersionName(this);
@@ -62,12 +65,10 @@ public final class LauncherSettingsActivity extends Activity {
         reorderRow.setVisibility(config.launcherSettingsButton ? View.VISIBLE : View.GONE);
         weatherRow = row(R.id.weatherChoice, R.string.weather_title, R.string.weather_help, v -> askCity());
         appearanceRow = row(R.id.appearanceChoice, R.string.settings_section_look, R.string.appearance_help, v -> {
-            boolean wasLight = Appearance.light(this);
             Appearance.setMode(this, Appearance.next(Appearance.mode(this)));
             changed();
             // These settings take the new colours at once; Home rebuilds when it comes back.
-            if (Appearance.light(this) != wasLight) recreate();
-            else refresh();
+            refreshOrRecolour();
         });
         nightRow = row(R.id.nightChoice, R.string.night_mode_title, R.string.night_mode_help, v -> {
             choices.edit().putBoolean(MainActivity.NIGHT_MODE_KEY, !nightMode()).apply();
@@ -120,7 +121,22 @@ public final class LauncherSettingsActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
-        light.keepDrifting(findViewById(R.id.settingsRoot), true);
+        light.keepDrifting(findViewById(R.id.settingsRoot), motion);
+    }
+
+    /** Every key puts the light's drift off for a moment, and its sleep for ten minutes. */
+    @Override
+    public void onUserInteraction() {
+        super.onUserInteraction();
+        if (light != null && hasWindowFocus()) light.keepDrifting(findViewById(R.id.settingsRoot), motion);
+    }
+
+    /** These settings in the right appearance, which the sun or another city may have changed since they opened. */
+    private void refreshOrRecolour() {
+        boolean built = (getResources().getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
+                == android.content.res.Configuration.UI_MODE_NIGHT_NO;
+        if (Appearance.light(this) != built) recreate();
+        else refresh();
     }
 
     @Override
@@ -280,7 +296,7 @@ public final class LauncherSettingsActivity extends Activity {
             b.setNeutralButton(R.string.off, (d, w) -> {
                 HomeWeather.clearCity(this);
                 changed();
-                refresh();
+                refreshOrRecolour();
             });
         }
         b.show();
@@ -311,12 +327,10 @@ public final class LauncherSettingsActivity extends Activity {
                     new AlertDialog.Builder(this)
                             .setTitle(R.string.weather_search_title)
                             .setItems(labels, (d, which) -> {
-                                boolean wasLight = Appearance.light(this);
                                 HomeWeather.setCity(this, result.get(which));
                                 changed();
                                 // Auto appearance follows the new city's sun: rebuild if that turned it light or dark.
-                                if (Appearance.light(this) != wasLight) recreate();
-                                else refresh();
+                                refreshOrRecolour();
                             })
                             .setNegativeButton(android.R.string.cancel, null)
                             .show();

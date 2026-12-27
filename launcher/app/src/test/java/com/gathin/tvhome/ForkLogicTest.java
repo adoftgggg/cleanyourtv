@@ -98,6 +98,17 @@ public class ForkLogicTest {
         assertFalse(Appearance.isDay(3 * 60, 14 * 60, 2 * 60));
     }
 
+    @Test public void aThemeMadeForDarkStaysDark() {
+        assertFalse(Appearance.madeForDark(Appearance.DEFAULT_BACKGROUND, false));
+        assertTrue(Appearance.madeForDark(0xFF10131A, false));
+        assertFalse(Appearance.madeForDark(0xFFF1F4F9, false));
+        assertTrue(Appearance.madeForDark(Appearance.DEFAULT_BACKGROUND, true));
+    }
+
+    @Test public void aBadLineDoesNotLoseTheOthers() {
+        assertEquals(1, Celebrations.parse("/ | nothing\n12/5 | Ann").size());
+    }
+
     @Test public void aDateTheMonthDoesNotHaveIsKeptOnItsLastDay() {
         java.util.List<Celebrations.Day> days = java.util.Arrays.asList(
                 new Celebrations.Day(29, 2, "leap"), new Celebrations.Day(31, 0, "month"));

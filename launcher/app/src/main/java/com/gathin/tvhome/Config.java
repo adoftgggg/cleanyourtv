@@ -5,6 +5,7 @@ import android.content.SharedPreferences;
 import android.content.res.Resources;
 import android.graphics.Color;
 import android.os.Environment;
+import android.util.AtomicFile;
 import android.util.Log;
 
 import org.json.JSONArray;
@@ -839,18 +840,34 @@ final class Config {
      * start before the card is mounted (seen at every boot on a Xiaomi MiTV-MTEQ0), and without the copy it comes
      * up with the built-in dock order. A missing file on mounted storage still means no overlay.
      */
+    private static JSONObject overlay;   // as last read, never changed after that
+    private static String overlayStamp;
+
     private static JSONObject readOverlay(Context ctx, File file, boolean mounted) {
         File copy = new File(ctx.getFilesDir(), FILE_NAME);
         if (!mounted) return read(copy);
+        String stamp = fileStamp(file);
+        synchronized (Config.class) {
+            if (stamp.equals(overlayStamp)) return overlay;
+        }
         JSONObject json = read(file);
         if (json == null) {
             copy.delete();
         } else {
-            try (FileOutputStream out = new FileOutputStream(copy)) {
+            AtomicFile kept = new AtomicFile(copy);   // whole or not at all: a power cut must not leave half a file
+            FileOutputStream out = null;
+            try {
+                out = kept.startWrite();
                 out.write(json.toString().getBytes(StandardCharsets.UTF_8));
+                kept.finishWrite(out);
             } catch (IOException e) {
+                if (out != null) kept.failWrite(out);
                 Log.w(TAG, "could not keep a copy of " + file + ": " + e.getMessage());
             }
+        }
+        synchronized (Config.class) {
+            overlayStamp = stamp;
+            overlay = json;
         }
         return json;
     }

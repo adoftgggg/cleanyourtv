@@ -30,6 +30,11 @@ final class TileRefresh {
         refocus = true;
     }
 
+    /** The tiles are to be built again anyway, whatever the installed apps. */
+    boolean stale() {
+        return stale;
+    }
+
     /** The tiles were dropped (onTrimMemory): build them again on the way back. */
     void invalidate() {
         stale = true;

@@ -6,9 +6,8 @@
     Two runs, so nothing goes public without a second, deliberate command:
 
       1. Prepare:  tools\release.ps1 -Version 3.4.9 -VersionCode 22 -Notes "What changed"
-         Checks the checkout, bumps launcher/app/build.gradle, commits and pushes develop (never forced),
-         builds with tests and lint, checks the APK (aapt: package, versionCode, versionName; apksigner: the
-         expected certificate), writes app-release.apk.sha256 (lower-case hash, two spaces, name, CRLF), creates
+         Checks the checkout, bumps launcher/app/build.gradle, builds with tests and lint, checks the APK (aapt: package, versionCode, versionName; apksigner: the
+         expected certificate), then commits and pushes develop (never forced), writes app-release.apk.sha256 (lower-case hash, two spaces, name, CRLF), creates
          the Release as a DRAFT whose description starts with "versionCode: N", then downloads the draft's files
          and checks them again.
 

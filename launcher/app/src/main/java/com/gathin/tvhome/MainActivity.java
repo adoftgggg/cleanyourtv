@@ -77,7 +77,6 @@ import androidx.dynamicanimation.animation.SpringForce;
 import androidx.recyclerview.widget.GridLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
-import java.io.File;
 import java.io.IOException;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -126,7 +125,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     private long idleClockMs;
     /** Back on Home opens ClockActivity (config.xml, back_opens_clock). */
     private boolean backOpensClock;
-    private final Runnable showIdleClock = () -> startActivity(new Intent(this, ClockActivity.class));
+    private final Runnable showIdleClock = this::idle;
     private String liveTvAction;
     private String liveTvInputId;
     /** The app library is on (config.xml, app_library): only then can the tile menu take an app off Home. */
@@ -454,9 +453,9 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             // Updates send REMOVED followed by ADDED; keep the tile until the new APK is ready.
             if (Intent.ACTION_PACKAGE_REMOVED.equals(intent.getAction())
                     && intent.getBooleanExtra(Intent.EXTRA_REPLACING, false)) return;
-            if (!appsChanged()) return;
-            // In the background this only marks the tiles stale; onResume rebuilds them once.
-            if (!tileRefresh.onPackagesChanged()) return;
+            // In the background nothing is asked of Android, a film may be playing: onResume looks once.
+            packagesTouched = true;
+            if (!started || !appsChanged()) return;
             reloadApps(false);
             if (appLibrary != null) appLibrary.refresh();
         }
@@ -508,6 +507,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
         revealAfterAppearanceChange();
+        LightField.prepare(getResources().getBoolean(R.bool.rtl_menu_bar));
         coverUntilClock();
         density = getResources().getDisplayMetrics().density;
         // config.xml, overlaid by config.json from a pushed theme (see Config and tools/theme.sh).
@@ -670,7 +670,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             date.setPadding(0, (int) (4 * density), 0, 0);
         }
         // This fork: the room above the dock is the clock's, unless something else of Home needs it.
-        clockHero = dockRow && !singleRow && cfg.dockTitle && !cinematic && !cfg.topMenu && !shamsi && !lunar && !showStats
+        clockHero = dockRow && !singleRow && cfg.rowsBelowDock == 0 && cfg.dockTitle && !cinematic && !cfg.topMenu && !shamsi && !lunar && !showStats
                 && !cfg.dateBelowClock && raceCalendar.isEmpty() && gameDay == null
                 && !getResources().getBoolean(R.bool.rtl_menu_bar);
         if (clockHero) enlargeClock(cfg.dockBand);
@@ -1205,6 +1205,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         if (openLibraryIfAsked(intent)) return;
         if (openInputsIfAsked(intent)) return;
         if (intent == null || !intent.hasCategory(Intent.CATEGORY_HOME)) return;
+        leftFrom = null;   // Home was pressed: to the first tile
         if (gameDay != null && !stopped) gameDay.read();
         grid.scrollToPosition(0);
         lastFocused = 0;
@@ -1226,6 +1227,17 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
      */
     private void opaqueAgain() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) setTranslucent(false);
+    }
+
+    /** The top button that opened the screen now over Home. */
+    private View leftFrom;
+
+    /** Back from a screen opened by a top button: the focus is still on that button, and stays there. */
+    private boolean returnToTopButton() {
+        View button = leftFrom;
+        leftFrom = null;
+        return button != null && button.isShown() && !getIntent().getBooleanExtra(LauncherSettingsActivity.EXTRA_REORDER, false)
+                && (button.isFocused() || button.requestFocus());
     }
 
     @Override
@@ -1278,12 +1290,13 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         handler.postDelayed(focusGuard, 1_500);
         promptsPaused = false;
         if (grid.getAdapter() == null) grid.setAdapter(adapter);   // dropped by onTrimMemory
-        switch (tileRefresh.onResume(packagesChangedSinceRebuild() && appsChanged())) {
+        switch (tileRefresh.onResume(tileRefresh.stale() || (packagesTouched | packagesChangedSinceRebuild()) && appsChanged())) {
             case REBUILD:
                 tilesReady = false;
                 reloadApps(true);
                 break;
             case REFOCUS:
+                if (returnToTopButton()) break;
                 // The same tiles: only the focus goes back, as after a rebuild, without replaying the entrance.
                 tilesReady = false;
                 reloadApps(true, false, false);
@@ -1367,7 +1380,10 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
      * Auto that date chose the wrong appearance for a whole minute. So Home waits for the time under a plain cover with
      * the family's names, and appears once, already in the right one.
      */
+    private static boolean coverDone;
+
     private void coverUntilClock() {
+        if (coverDone) return;   // once per start: a Home rebuilt meanwhile is not hidden again
         if (!Appearance.AUTO.equals(Appearance.mode(this)) || Appearance.clockTrusted(this)) return;
         clockCover = new FrameLayout(this);
         clockCover.setBackgroundColor(COVER_COLOR);
@@ -1401,6 +1417,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         final FrameLayout cover = clockCover;
         if (cover == null || isFinishing() || isDestroyed()) return;
         clockCover = null;
+        coverDone = true;
         if (Appearance.light(this) != lightAppearance) {
             // The other appearance: rebuilt under the cover's own colour, so only the right one is ever seen.
             pendingVeilColor = COVER_COLOR;
@@ -1429,6 +1446,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         }
         View veil = new View(this);
         veil.setBackgroundColor(color);
+        veil.forceHasOverlappingRendering(false);
         veil.setAlpha(0f);
         ((ViewGroup) getWindow().getDecorView()).addView(veil, new ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
@@ -1446,6 +1464,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         if (color == 0) return;
         View veil = new View(this);
         veil.setBackgroundColor(color);
+        veil.forceHasOverlappingRendering(false);
         ViewGroup decor = (ViewGroup) getWindow().getDecorView();
         decor.addView(veil, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT));
@@ -1544,9 +1563,12 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
 
     /** The apps the tiles were built from (AppAdapter.installed). */
     private String tilesFrom = "";
+    /** A package broadcast came since tilesFrom was last compared. */
+    private boolean packagesTouched;
 
     /** True when the tiles would come out differently now; if not, the changes so far are done with. */
     private boolean appsChanged() {
+        packagesTouched = false;
         int sequence = currentPackageSequence(packageSequence);
         if (!adapter.installed().equals(tilesFrom)) return true;
         packageSequence = sequence;
@@ -1591,6 +1613,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         lastFocusedKey = returnKey;
         lastFocused = returnSlot;
         tilesFrom = installed;
+        packagesTouched = false;
         packageSequence = sequence;
     }
 
@@ -1620,6 +1643,12 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         restartIdleClock();
     }
 
+    private void idle() {
+        // Keys pressed in a menu or the App library go to its own window and never restart the countdown.
+        if (openPopup != null || cardPrompt != null) restartIdleClock();
+        else startActivity(new Intent(this, ClockActivity.class));
+    }
+
     private void restartIdleClock() {
         root.removeCallbacks(showIdleClock);
         if (resumed && idleClockMs > 0) root.postDelayed(showIdleClock, idleClockMs);
@@ -1644,6 +1673,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         ambient.animate().cancel();
         heroArt.animate().cancel();
         if (heroShown) {   // what was still fading in is there when Home comes back
+            if (!clockHero && heroLabel != null && !heroLabel.contentEquals(heroName.getText())) fillHero(lastFocused, heroLabel);
             hero.setAlpha(1f);
             hero.setTranslationX(0f);
             if (ambientGlow) ambient.setAlpha(1f);
@@ -1668,6 +1698,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     protected void onStop() {
         super.onStop();
         started = false;
+        View focus = getCurrentFocus();
+        leftFrom = focus != null && focus.getParent() == findViewById(R.id.topButtons) ? focus : null;
         unregisterReceiver(timeReceiver);
         clockRefresh.stop();
         handler.removeCallbacks(clockCheck);
@@ -1797,6 +1829,9 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
      */
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
+        // Under the start-up cover nobody sees what a key would do. Volume and the like still pass.
+        if (clockCover != null && (!event.isSystem() || event.getKeyCode() == KeyEvent.KEYCODE_MENU
+                || event.getKeyCode() == KeyEvent.KEYCODE_BACK)) return true;
         // A real key, not onUserInteraction: that also runs when the firmware starts Live TV over Home at power-on.
         if (event.getAction() == KeyEvent.ACTION_DOWN) HomeKeyService.keyOnHome();
         if (homeIgnoreChannelKeys && RemoteKeys.isChannelKey(event.getKeyCode())) return true;
@@ -1896,6 +1931,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         if (adapter.hasEmptySlots()) reloadTiles();   // every position must hold a tile that can move
         reordering = true;
         clockAside(true);
+        if (rowDots != null) rowDots.setVisibility(View.INVISIBLE);   // the rows no longer take turns
         orderAtStart = adapter.movableKeys();
         glass.setAccent(REORDER_ACCENT);
         btnReorder.setActivated(true);
@@ -1935,6 +1971,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                     focusTile(slot);
                 } else {
                     endReorder();
+                    refocusAfterLayout(lastFocused);
                 }
             }
             return true;
@@ -1977,7 +2014,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         int n = adapter.movableCount();
         if (pos < 0) {
             endReorder();
-        } else if (inDock) {
+        } else if (inDock && pos < COLUMNS) {
             dockEditSlot = pos;
             dimOthers();
             focusTile(Math.min(COLUMNS, n - 1));
@@ -2082,6 +2119,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         drop();
         reordering = false;
         clockAside(false);
+        if (rowDots != null) rowDots.setVisibility(View.VISIBLE);
         dimOthers();   // drop() ran while reordering was still on; restore full brightness now the mode is off
         adapter.setReordering(false);
         glass.setAccent(festive ? festival.accentColor() : 0);
@@ -2402,6 +2440,27 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
 
     // ---- top shelf -------------------------------------------------------------------------------
 
+    /** The light behind the large clock: up at once or gliding on, and always on its way to this colour. */
+    private void showLight(int color) {
+        boolean first = !heroShown;
+        heroShown = true;
+        if (!ambientGlow) return;
+        if (!animations || reducedMotion || glowSnap) {
+            ambient.animate().cancel();
+            setAmbient(color);
+            ambient.setAlpha(1f);
+        } else if (first) {
+            stopAmbientAnimation();
+            ambient.animate().cancel();
+            setAmbient(color);
+            ambient.animate().alpha(1f).setDuration(600).start();
+        } else if (color != ambientColor) {
+            transitionAmbient(color);
+        } else if (ambient.getAlpha() < 1f) {
+            ambient.animate().alpha(1f).setDuration(600).start();
+        }
+    }
+
     private String heroLabel;
 
     private void showHero(int position, float dockTopInRoot) {
@@ -2414,6 +2473,10 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         heroLabel = label;
         if (cinematic && heroArtAlpha > 0f) showHeroArt(position);
 
+        if (clockHero) {   // no name above the dock, only the light: nothing to write, lay out or move
+            showLight(color);
+            return;
+        }
         if (!animations || reducedMotion) {
             // Snap the shelf instead of sliding and fading it: each of those frames repaints the
             // full-screen panel, and this switch exists for the GPUs that cannot afford it.
@@ -2458,11 +2521,6 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                 ambient.animate().cancel();
                 setAmbient(color);
                 ambient.setAlpha(1f);
-            } else if (ambientGlow && color != ambientColor) {
-                ambient.animate().alpha(0.35f).setDuration(200).withEndAction(() -> {
-                    setAmbient(color);
-                    ambient.animate().alpha(1f).setDuration(500).start();
-                }).start();
             }
         } else {
             hero.setY(y);
@@ -2586,7 +2644,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                     getResources().getBoolean(R.bool.rtl_menu_bar) ? Gravity.START | Gravity.TOP : Gravity.END | Gravity.TOP);
             lp.setMarginEnd(Math.round(22 * density));
             lp.setMarginStart(Math.round(22 * density));
-            root.addView(rowDots, lp);
+            root.addView(rowDots, root.indexOfChild(glass), lp);   // under the night veil, like everything else
         }
         int apps = adapter.appCount();
         int rows = (apps + COLUMNS - 1) / COLUMNS;
@@ -2724,7 +2782,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         glow.setTint(BandTone.glow(color, lightAppearance));
     }
 
-    /** The app's colour as its band shows it, or the tile's until that band has been painted. */
+    /** The app's own colour as read from its tile (TileLight), or a quick sample until that is done. */
     private int appColor(int position) {
         int tile = adapter.ambientColorAt(position);
         return tileLight == null ? tile : tileLight.color(adapter.keyAt(position), tile);
@@ -2762,7 +2820,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     private void stopAmbientAnimation() {
         if (ambientAnimator == null) return;
         // The light arrives at the colour it was gliding to; left half way, nothing would ever finish it.
-        if (lightField() && ambientAnimator.isStarted()) ambientAnimator.end();
+        if (ambientAnimator.isStarted()) ambientAnimator.end();
         else ambientAnimator.cancel();
         ambientAnimator = null;
     }
@@ -2809,7 +2867,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
 
     /** The pools of light go round once in this time; steps far apart are enough for so slow a movement. */
     private static final float DRIFT_ROUND_MS = 18_000f;
-    private static final long DRIFT_STEP_MS = 48, DRIFT_SLEEP_MS = 10 * 60_000L;
+    private static final long DRIFT_STEP_MS = 96, DRIFT_SLEEP_MS = 10 * 60_000L;
     private long driftedAt, touchedAt;
 
     /** The light behind Home is alive while Home is on screen, and falls asleep when nobody has pressed anything for a while. */
@@ -2819,7 +2877,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             long now = android.os.SystemClock.uptimeMillis();
             if (now - touchedAt > DRIFT_SLEEP_MS) return;
             // While somebody moves about, every frame belongs to that; the light goes on once the remote rests.
-            if (now - touchedAt > 900 && ambient.getBackground() instanceof LightField) {
+            if (now - touchedAt > 900 && ambient.getAlpha() > 0f && clockCover == null && ambient.getBackground() instanceof LightField) {
                 ((LightField) ambient.getBackground()).drift(Math.min(120, now - driftedAt) / DRIFT_ROUND_MS);
             }
             driftedAt = now;
@@ -3156,6 +3214,19 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         }
     }
 
+    /** The room the top buttons take at their widest, beside the greeting on the large clock's first line. */
+    private static final int GREETING_CLEAR_DP = 350;
+
+    /** A long greeting (a birthday, two names) is written smaller rather than cut: from 24sp down to 15sp. */
+    private void fitGreeting() {
+        android.util.DisplayMetrics dm = getResources().getDisplayMetrics();
+        float room = dm.widthPixels - (2 * 76 + GREETING_CLEAR_DP) * density;
+        android.text.TextPaint paint = new android.text.TextPaint(greeting.getPaint());
+        paint.setTextSize(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 24f, dm));
+        float wide = paint.measureText(greeting.getText().toString());
+        greeting.setTextSize(TypedValue.COMPLEX_UNIT_SP, wide <= room ? 24f : Math.max(15f, (float) Math.floor(24f * room / wide)));
+    }
+
     /**
      * The time in large figures in the room between the top buttons and the dock, the greeting over it, the weather and
      * the date under it. The name above the dock goes: the focused tile already says which app it is.
@@ -3170,9 +3241,25 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         under.setMarginStart(Math.round(5 * density));
         under.topMargin = -Math.round(2 * density);
         block.addView(column, under);
-        greeting.setTextSize(TypedValue.COMPLEX_UNIT_SP, 24f);
-        ((TextView) findViewById(R.id.clock)).setTextSize(TypedValue.COMPLEX_UNIT_SP, 132f);
-        ((TextView) findViewById(R.id.ampm)).setTextSize(TypedValue.COMPLEX_UNIT_SP, 28f);
+        ((LinearLayout.LayoutParams) greeting.getLayoutParams()).setMarginEnd(Math.round(GREETING_CLEAR_DP * density));
+        greeting.addTextChangedListener(new android.text.TextWatcher() {
+            @Override
+            public void beforeTextChanged(CharSequence s, int start, int count, int after) {
+            }
+
+            @Override
+            public void onTextChanged(CharSequence s, int start, int before, int count) {
+            }
+
+            @Override
+            public void afterTextChanged(android.text.Editable s) {
+                fitGreeting();
+            }
+        });
+        fitGreeting();
+        ((TextView) findViewById(R.id.clock)).setTextSize(TypedValue.COMPLEX_UNIT_DIP, 132f);   // not the TV's font size: it fills its room
+        ((TextView) findViewById(R.id.ampm)).setTextSize(TypedValue.COMPLEX_UNIT_DIP, 28f);
+        ((LinearLayout.LayoutParams) findViewById(R.id.ampm).getLayoutParams()).bottomMargin = Math.round(27 * density);   // on the figures' line
         weatherLine.setFullSize(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 25f, getResources().getDisplayMetrics()));
         ((TextView) findViewById(R.id.date)).setTextSize(TypedValue.COMPLEX_UNIT_SP, 21f);
         // Out of the header, whose height is then the buttons' alone, and into the room itself.
@@ -3414,6 +3501,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                 getResources().getInteger(R.integer.night_start_hour), getResources().getInteger(R.integer.night_end_hour),
                 getResources().getInteger(R.integer.night_dim));
         if (shade.getAlpha() == alpha && (alpha > 0) == (shade.getVisibility() == View.VISIBLE)) return;
+        shade.forceHasOverlappingRendering(false);   // one plain colour: no full-screen offscreen buffer all night
         shade.animate().cancel();
         shade.setVisibility(alpha > 0 ? View.VISIBLE : View.GONE);
         shade.setAlpha(alpha);
@@ -3471,7 +3559,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             greeting.setTextColor(greetingColor);
         } else if (!festiveGreeting.isEmpty()) {
             greeting.setText(festiveGreeting);
-            greeting.setTextColor(liftTowardsWhite(festival.accentColor(), 0.25f));
+            greeting.setTextColor(lightAppearance ? BandTone.frame(festival.accentColor())
+                    : liftTowardsWhite(festival.accentColor(), 0.25f));
         } else {
             String word = Greetings.word(getResources(), lang, res, today, hour, greetingDraw);
             greeting.setText(greetingName.isEmpty() ? word
@@ -4154,8 +4243,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             if (OpenOnStart.online(this)) handler.post(openWhenOnline);
             return false;
         }
-        open(i);
-        return true;
+        return open(i);
     }
 
     /** The Live TV app's launch intent: its leanback entry point, or the configured action if it has none. */
@@ -4198,12 +4286,15 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         }
     }
 
-    private void open(Intent i) {
+    /** False when nothing answered. */
+    private boolean open(Intent i) {
         i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         try {
             startActivity(i);
+            return true;
         } catch (ActivityNotFoundException | SecurityException e) {
             Toast.makeText(this, R.string.not_available, Toast.LENGTH_SHORT).show();
+            return false;
         }
     }
 
@@ -4739,7 +4830,10 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         if (position < adapter.movableCount()) addSettingsMenuRow(rows, popup, R.string.tile_move, () -> {
             if (!beginReorder()) return;
             int at = adapter.positionOf(key);   // beginReorder can rebuild the tiles
-            if (at < 0) return;
+            if (at < 0) {   // the app went away while the menu was open
+                endReorder();
+                return;
+            }
             focusTile(at);
             pickUp(at);
             Toast.makeText(this, R.string.reorder_hint, Toast.LENGTH_LONG).show();

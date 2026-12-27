@@ -333,7 +333,8 @@ final class AppLibraryDialog {
             main.post(() -> {
                 List<ImageView> views = iconsLoading.remove(pkg);
                 if (closed) return;
-                Drawable shown = result != null ? result : activity.getDrawable(R.drawable.ic_apps);
+                Drawable shown = result != null ? result : activity.getDrawable(R.drawable.ic_apps).mutate();
+                if (result == null) shown.setTint(activity.getColor(R.color.ui_text));
                 icons.put(pkg, shown);
                 // A view may show another app by now; a view bound to it later takes it from the cache.
                 for (ImageView view : views) if (pkg.equals(view.getTag())) view.setImageDrawable(shown);

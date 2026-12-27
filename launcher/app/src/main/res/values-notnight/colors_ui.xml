@@ -27,15 +27,18 @@
     <color name="panel_text_mid">#99121821</color>
     <color name="panel_text_mid_focus">#CCFFFFFF</color>
     <color name="panel_row">#0C121821</color>
+    <color name="pill_online">#FF1B8A3A</color>
+    <color name="pill_no_internet">#FFB35F00</color>
+    <color name="pill_offline">#FFC62828</color>
     <!-- Launcher settings -->
     <color name="settings_background">#FFF1F4F9</color>
     <color name="settings_title">#FF121821</color>
     <color name="settings_row">#80FFFFFF</color>
-    <color name="settings_focus">#FFFFFFFF</color>
-    <color name="settings_focus_text">#FF121821</color>
+    <color name="settings_focus">#FF121821</color>
+    <color name="settings_focus_text">#FFFFFFFF</color>
     <color name="settings_row_text">#FF121821</color>
     <color name="settings_selected_fill">#260A6CFF</color>
     <color name="settings_accent">#FF0A6CFF</color>
     <color name="settings_hint">#A6121821</color>
-    <color name="settings_focus_value">#99121821</color>
+    <color name="settings_focus_value">#CCFFFFFF</color>
 </resources>

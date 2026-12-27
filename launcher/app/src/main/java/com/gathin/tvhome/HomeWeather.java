@@ -240,11 +240,16 @@ final class HomeWeather {
                     } else {
                         edit.putString("daily_day", "");   // asked and none given: not asked again at once
                     }
+                    // Another city was picked meanwhile: this weather is not its.
+                    if (settings.getLong(LAT_KEY, 0) != Double.doubleToLongBits(lat)
+                            || settings.getLong(LON_KEY, 0) != Double.doubleToLongBits(lon)) throw new java.util.concurrent.CancellationException();
                     edit.putLong("at_ms", System.currentTimeMillis())
                             .putLong("temp_c", Double.doubleToLongBits(current.getDouble("temperature_2m")))
                             .putInt("code", current.getInt("weather_code")).putBoolean("day", current.getInt("is_day") == 1)
                             .remove("failed_ms").commit();
                     ok = true;
+                } catch (java.util.concurrent.CancellationException e) {
+                    ok = false;
                 } catch (Exception e) {
                     cache.edit().putLong("failed_ms", System.currentTimeMillis()).commit();
                     ok = false;

@@ -135,7 +135,7 @@ still set them.
 **The clock.** Between the top buttons and the dock, the time in large figures, with the greeting over it and the
 weather and the date under it. The focused tile alone says which app it is: no name and no second picture repeat it.
 With Hebrew, `cinematic_home`, `top_menu`, `single_row`, `show_stats`, `game_day`, a race calendar, a Shamsi or lunar date,
-`date_below_clock` or `dock_title` off, the header stays small, as in the original launcher.
+`date_below_clock`, `rows_below_dock` or `dock_title` off, the header stays small, as in the original launcher.
 
 **The light.** The whole screen is bathed in the focused app's colour:
 three pools of neighbouring hues that run into each other from side to side and melt into the background towards the

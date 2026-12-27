@@ -25,7 +25,9 @@ final class LauncherLocale {
 
     /** base with the configured language (when locale is set) and the light or dark appearance (Appearance). */
     static Context wrap(Context base) {
-        Locale locale = parse(Config.load(base).locale);
+        Config config = Config.load(base);
+        Locale locale = parse(config.locale);
+        Appearance.darkOnly = Appearance.madeForDark(config.backgroundColor, config.cinematicHome);
         Configuration c = new Configuration(base.getResources().getConfiguration());
         if (locale != null) {
             // Formatters that take no Context (the clock's date, the lunar line) follow the default locale.

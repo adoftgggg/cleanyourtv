@@ -83,12 +83,18 @@ final class Ota {
      * checked: the daily check and the Update screen may both ask.
      */
     static synchronized File download(Context ctx, Release release, Progress progress) throws Exception {
+        // Said before anything is fetched: an older Android could never pass verify().
+        if (Build.VERSION.SDK_INT < 28) throw new Exception("Vérification de signature non prise en charge sur Android antérieur à 9.");
         File part = null;
         try {
             String checksum = parseChecksum(request(release.checksumUrl));
             if (checksum == null) throw new Exception("Format SHA-256 invalide.");
             File apk = apkFile(ctx), dir = apk.getParentFile();
             if (!dir.isDirectory() && !dir.mkdirs()) throw new Exception("Impossible de créer le cache OTA.");
+            if (apk.isFile() && checksum.equals(sha256(apk))) {   // fetched before, by a Home rebuilt since
+                verify(ctx, apk);
+                return apk;
+            }
             part = new File(dir, "download.part");
             HttpURLConnection c = (HttpURLConnection) new URL(release.apkUrl).openConnection();
             c.setConnectTimeout(15000);
@@ -124,6 +130,15 @@ final class Ota {
             if (part != null) part.delete();
             throw e;
         }
+    }
+
+    private static String sha256(File file) throws Exception {
+        MessageDigest digest = MessageDigest.getInstance("SHA-256");
+        try (InputStream in = new java.io.FileInputStream(file)) {
+            byte[] buffer = new byte[32768];
+            for (int n; (n = in.read(buffer)) != -1; ) digest.update(buffer, 0, n);
+        }
+        return toHex(digest.digest());
     }
 
     /** Exactly one signer with this fork's certificate, this package, and a versionCode above the installed one. */

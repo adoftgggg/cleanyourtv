@@ -43,6 +43,7 @@
         android:fontFamily="@string/font_medium"
         android:gravity="right"
         android:textDirection="locale"
+        android:ellipsize="end"
         android:singleLine="true" />
 
     <ImageView

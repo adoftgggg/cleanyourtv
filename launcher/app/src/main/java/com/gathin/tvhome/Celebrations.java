@@ -69,7 +69,7 @@ final class Celebrations {
                 int month = dm.length > 1 ? Integer.parseInt(dm[1].trim()) : 0;
                 if (day < 1 || day > 31 || month < 0 || month > 12) continue;
                 out.add(new Day(day, month, greeting));
-            } catch (NumberFormatException e) {
+            } catch (NumberFormatException | ArrayIndexOutOfBoundsException e) {
                 // not a date: skipped
             }
         }

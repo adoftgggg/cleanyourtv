@@ -84,9 +84,10 @@ final class AutoUpdate {
                         apk = Ota.download(app, release, null);
                         name = release.name;
                     }
+                } catch (java.io.IOException noNetwork) {
+                    failed = true;   // again in a while
                 } catch (Exception ignored) {
-                    // No network, GitHub down, or a Release that fails a check: nothing is installed; again in a while.
-                    failed = true;
+                    // GitHub refuses, or a Release that fails a check: nothing is installed; tomorrow again.
                 }
                 File checked = apk;
                 String checkedName = name;

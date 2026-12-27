@@ -193,7 +193,7 @@
     <string name="appearance_auto_dark_until">אוטומטי · כהה עד %1$s</string>
     <string name="appearance_help">כהה, בהיר או אוטומטי: בהיר מהזריחה עד השקיעה, לפי עיר מזג האוויר. מסך הבית מתחלף מעצמו בזריחה ובשקיעה.</string>
     <string name="night_mode_title">מצב לילה</string>
-    <string name="night_mode_help">מעמעם את מסך הבית בהדרגה מ־22:00 עד 07:00.</string>
+    <string name="night_mode_help">מעמעם את מסך הבית מ־22:00 עד 07:00.</string>
     <string name="clock_format_help">כיצד השעונים במסך הבית ובשומר המסך מציגים את השעה.</string>
     <string name="auto_update_title">עדכונים אוטומטיים</string>
     <string name="auto_update_help">פעם ביום, כשמסך הבית מוצג, בודק אם יש גרסה חדשה, מוריד ומאמת אותה ופותח את המתקין: יש ללחוץ על התקנה.</string>

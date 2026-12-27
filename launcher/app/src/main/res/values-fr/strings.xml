@@ -148,7 +148,7 @@
     <string name="appearance_auto_dark_until">Auto · sombre jusqu\'à %1$s</string>
     <string name="appearance_help">Sombre, clair ou automatique : clair du lever au coucher du soleil, calculés pour la ville de la météo. L\'accueil change tout seul quand le soleil se lève ou se couche.</string>
     <string name="night_mode_title">Mode nuit</string>
-    <string name="night_mode_help">Assombrit l\'accueil petit à petit de 22 h à 7 h.</string>
+    <string name="night_mode_help">Assombrit l\'accueil de 22 h à 7 h.</string>
     <string name="clock_format_help">Comment les horloges de l\'accueil et de l\'écran de veille affichent l\'heure.</string>
     <string name="auto_update_title">Mises à jour automatiques</string>
     <string name="auto_update_help">Une fois par jour, quand l\'accueil est affiché, cherche une nouvelle version, la télécharge, la vérifie, puis ouvre l\'installateur : appuyez sur Installer.</string>

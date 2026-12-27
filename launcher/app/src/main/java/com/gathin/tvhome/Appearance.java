@@ -61,12 +61,24 @@ final class Appearance {
     /** Home shows in this appearance with a clock that is right: the next start can tell an old date by it. */
     static void clockSeen(Context ctx, boolean light) {
         if (!clockTrusted(ctx)) return;
-        ctx.getSharedPreferences(Config.SETTINGS_NAME, Context.MODE_PRIVATE).edit()
-                .putLong(CLOCK_KEY, System.currentTimeMillis()).putBoolean(LAST_KEY, light).apply();
+        android.content.SharedPreferences seen = ctx.getSharedPreferences(Config.SETTINGS_NAME, Context.MODE_PRIVATE);
+        long before = seen.getLong(CLOCK_KEY, 0), now = System.currentTimeMillis();
+        // Called every minute: to the nearest ten is plenty, and spares the whole file being written to flash each time.
+        if (now >= before && now - before < 10 * 60_000L && seen.getBoolean(LAST_KEY, !light) == light) return;
+        seen.edit().putLong(CLOCK_KEY, now).putBoolean(LAST_KEY, light).apply();
+    }
+
+    /** A theme made for dark: its own dark background, or the cinematic shelf's. Ink would not read on it. */
+    static volatile boolean darkOnly;
+
+    static boolean madeForDark(int background, boolean cinematic) {
+        return cinematic || background != DEFAULT_BACKGROUND && 0.299 * ((background >> 16) & 0xFF)
+                + 0.587 * ((background >> 8) & 0xFF) + 0.114 * (background & 0xFF) < 128;
     }
 
     /** Light now: the light mode, or auto while the sun is up (as last time while the clock is not right yet). */
     static boolean light(Context ctx) {
+        if (darkOnly) return false;
         String m = mode(ctx);
         if (!AUTO.equals(m)) return LIGHT.equals(m);
         if (!clockTrusted(ctx)) {

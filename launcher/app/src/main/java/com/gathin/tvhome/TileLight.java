@@ -121,7 +121,9 @@ final class TileLight {
             if (lit == null) return null;
             Bitmap b = Bitmap.createBitmap(lit, w, h, Bitmap.Config.ARGB_8888);
             Bitmap gpu = b.copy(Bitmap.Config.HARDWARE, false);
-            return gpu == null ? b : gpu;
+            if (gpu == null) return b;
+            b.recycle();
+            return gpu;
         } catch (OutOfMemoryError e) {
             return null;
         }

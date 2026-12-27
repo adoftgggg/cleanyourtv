@@ -29,17 +29,24 @@ final class LightField extends Drawable {
     private final Paint smooth = new Paint(Paint.FILTER_BITMAP_FLAG);
     private final boolean light;
 
-    /** Worked out once for all screens (tens of thousands of exponentials), and only read after that; main thread. */
+    /** Worked out once for all screens (tens of thousands of exponentials), and only read after that. */
     private static final short[][][] MADE = new short[2][PLACES][];
 
     /** @param rtl the screen reads right to left, so its artwork, where the light is strongest, is on the left */
     LightField(boolean light, boolean rtl) {
         this.light = light;
+        System.arraycopy(made(rtl), 0, weights, 0, PLACES);
+    }
+
+    /** Has them worked out beside the start of Home, which needs them for its first picture. */
+    static void prepare(boolean rtl) {
+        new Thread(() -> made(rtl), "light-field").start();
+    }
+
+    private static synchronized short[][] made(boolean rtl) {
         short[][] known = MADE[rtl ? 1 : 0];
-        for (int i = 0; i < PLACES; i++) {
-            if (known[i] == null) known[i] = weights(rtl, i);
-            weights[i] = known[i];
-        }
+        for (int i = 0; i < PLACES; i++) if (known[i] == null) known[i] = weights(rtl, i);
+        return known;
     }
 
     static short[] weights(boolean rtl, int place) {
@@ -183,19 +190,21 @@ final class LightField extends Drawable {
 
     private Runnable drifting;
 
-    /** Lets such a screen's light drift while it is on screen, as Home's does. */
+    /** Lets such a screen's light drift as Home's does: while it is on screen, the remote rests and somebody is there. */
     void keepDrifting(android.view.View screen, boolean on) {
         if (drifting != null) screen.removeCallbacks(drifting);
         drifting = null;
-        if (!on || !screen.getResources().getBoolean(R.bool.animations)) return;
+        if (!on) return;
+        final long asleep = android.os.SystemClock.uptimeMillis() + 10 * 60_000L;
         drifting = new Runnable() {
             @Override
             public void run() {
-                drift(48 / 18_000f);
-                screen.postDelayed(this, 48);
+                if (android.os.SystemClock.uptimeMillis() > asleep) return;
+                drift(96 / 18_000f);
+                screen.postDelayed(this, 96);
             }
         };
-        screen.postDelayed(drifting, 48);
+        screen.postDelayed(drifting, 900);
     }
 
     @Override

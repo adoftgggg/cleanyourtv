@@ -53,6 +53,8 @@ public final class UpdateActivity extends Activity {
 
         progress = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
         progress.setMax(100);
+        progress.setProgressTintList(android.content.res.ColorStateList.valueOf(getColor(R.color.settings_accent)));
+        progress.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(getColor(R.color.settings_hint)));
         progress.setVisibility(View.GONE);
         LinearLayout.LayoutParams progressParams = new LinearLayout.LayoutParams(-1, -2);
         progressParams.topMargin = Math.round(20 * dp);
@@ -149,6 +151,10 @@ public final class UpdateActivity extends Activity {
 
     private void launchInstaller(File apk) {
         if (isDestroyed()) return;
+        if (!resumed) {   // another app is in front: not over it
+            later = apk;
+            return;
+        }
         try {
             if (!Ota.canInstall(this)) {
                 openInstallPermissionSettings();
@@ -213,8 +219,24 @@ public final class UpdateActivity extends Activity {
         });
     }
 
+    private boolean resumed;
+    /** Downloaded while another app was in front. */
+    private File later;
+
+    @Override protected void onPause() {
+        super.onPause();
+        resumed = false;
+    }
+
     @Override protected void onResume() {
         super.onResume();
+        resumed = true;
+        if (later != null) {
+            File apk = later;
+            later = null;
+            launchInstaller(apk);
+            return;
+        }
         if (waitingForInstallPermission) {
             waitingForInstallPermission = false;
             checkInstallPermissionAfterReturn();

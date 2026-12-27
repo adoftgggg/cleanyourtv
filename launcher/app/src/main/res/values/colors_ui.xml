@@ -27,6 +27,9 @@
     <color name="panel_text_mid">#8CFFFFFF</color>
     <color name="panel_text_mid_focus">#E6111111</color>
     <color name="panel_row">#0CFFFFFF</color>
+    <color name="pill_online">#FF34C759</color>
+    <color name="pill_no_internet">#FFFF9F0A</color>
+    <color name="pill_offline">#FFFF453A</color>
     <!-- Launcher settings -->
     <color name="settings_background">#FF0B0E14</color>
     <color name="settings_title">#FFFFFFFF</color>
