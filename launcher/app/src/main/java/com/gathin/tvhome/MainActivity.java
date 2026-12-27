@@ -1205,9 +1205,20 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         }
     }
 
+    /**
+     * Tells Android that Home covers what is behind it. While the launcher is being updated, Android starts Home over and
+     * over, and one of those starts can come before it can read the new version's theme: it then takes Home for a
+     * translucent window until the next restart, keeps the app opened before it on screen, and draws it over Home (seen
+     * on the Xiaomi box: Home had the remote but could not be seen). Costs nothing when Android already knows.
+     */
+    private void opaqueAgain() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) setTranslucent(false);
+    }
+
     @Override
     protected void onStart() {
         super.onStart();
+        opaqueAgain();
         stopped = false;
         started = true;
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
