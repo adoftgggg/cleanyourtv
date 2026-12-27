@@ -7,6 +7,12 @@
         <!-- No preview window: Android paints it before the launcher runs, in the system's light or dark rather than
              the launcher's own, so Home opened with a flash of the other one. -->
         <item name="android:windowDisablePreview">true</item>
+        <item name="android:alertDialogTheme">@style/TvDialog</item>
+    </style>
+
+    <!-- Dialogs, light in the light appearance (values-notnight). -->
+    <style name="TvDialog" parent="android:Theme.Material.Dialog.Alert">
+        <item name="android:colorAccent">@color/settings_accent</item>
     </style>
 
     <!-- Frosted pill, tvOS style. -->

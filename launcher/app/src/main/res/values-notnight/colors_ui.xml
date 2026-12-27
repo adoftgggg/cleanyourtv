@@ -20,6 +20,13 @@
     <color name="pill_focus">#FF121821</color>
     <color name="pill_text_focus">#FFFFFFFF</color>
     <color name="pill_text">#FF121821</color>
+    <!-- Menus and dialogs over Home (glass_panel, input_row_bg, pill_text_mid) -->
+    <color name="panel_top">#FFFFFFFF</color>
+    <color name="panel_bottom">#FFF4F6FA</color>
+    <color name="panel_stroke">#1F121821</color>
+    <color name="panel_text_mid">#99121821</color>
+    <color name="panel_text_mid_focus">#CCFFFFFF</color>
+    <color name="panel_row">#0C121821</color>
     <!-- Launcher settings -->
     <color name="settings_background">#FFF1F4F9</color>
     <color name="settings_title">#FF121821</color>

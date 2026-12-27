@@ -3573,7 +3573,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                 View dot = new View(this);
                 GradientDrawable d = new GradientDrawable();
                 d.setShape(GradientDrawable.OVAL);
-                d.setColor(0xFFFFFFFF);
+                d.setColor(getColor(R.color.ui_text));
                 dot.setBackground(d);
                 LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(size, size);
                 lp.setMarginEnd(size);
@@ -3619,10 +3619,10 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             row.append(session.shortName(getResources())).append("  ").append(when.format(session.start).toUpperCase(Locale.getDefault()));
             int color;
             switch (s.statuses.get(i)) {
-                case DONE: color = 0x47FFFFFF; break;
+                case DONE: color = getColor(R.color.ui_text) & 0x47FFFFFF; break;
                 case LIVE: color = RACE_RED; break;
-                case NEXT: color = 0xFFFFFFFF; break;
-                default: color = 0x99FFFFFF;
+                case NEXT: color = getColor(R.color.ui_text); break;
+                default: color = getColor(R.color.ui_text_muted);
             }
             row.setSpan(new android.text.style.ForegroundColorSpan(color), start, row.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         }
@@ -4532,7 +4532,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
 
     private View addSeparator(LinearLayout rows) {
         View line = new View(this);
-        line.setBackgroundColor(0x1FFFFFFF);
+        line.setBackgroundColor(getColor(R.color.panel_stroke));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (int) density);
         int m = (int) (6 * density), h = (int) (12 * density);
         lp.setMargins(h, m, h, m);

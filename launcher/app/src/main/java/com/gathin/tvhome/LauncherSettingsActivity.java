@@ -261,14 +261,19 @@ public final class LauncherSettingsActivity extends Activity {
      * set, Off clears it and hides the line. Only the typed name, then the picked city's position, leave the TV.
      */
     private void askCity() {
-        android.widget.EditText input = new android.widget.EditText(this);
+        AlertDialog.Builder b = new AlertDialog.Builder(this);
+        // In the dialog's own theme, which is light or dark with the appearance: in the screen's, it was white on white.
+        android.widget.EditText input = new android.widget.EditText(b.getContext());
         input.setSingleLine(true);
         input.setHint(R.string.weather_search_hint);
         input.setText(HomeWeather.city(this));
         input.setSelectAllOnFocus(true);
-        AlertDialog.Builder b = new AlertDialog.Builder(this)
-                .setTitle(R.string.weather_search_title)
-                .setView(input)
+        android.widget.FrameLayout room = new android.widget.FrameLayout(b.getContext());
+        int side = Math.round(20 * getResources().getDisplayMetrics().density);   // in line with the title
+        room.setPadding(side, side / 2, side, 0);
+        room.addView(input);
+        b.setTitle(R.string.weather_search_title)
+                .setView(room)
                 .setPositiveButton(R.string.search, (d, w) -> searchCity(input.getText().toString()))
                 .setNegativeButton(android.R.string.cancel, null);
         if (!HomeWeather.city(this).isEmpty()) {

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Light appearance (Appearance): what styles.xml has dark. -->
+<resources>
+    <style name="TvDialog" parent="android:Theme.Material.Light.Dialog.Alert">
+        <item name="android:colorAccent">@color/settings_accent</item>
+    </style>
+</resources>
