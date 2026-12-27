@@ -165,6 +165,14 @@ public class ForkLogicTest {
         assertEquals(" & B", GreetingNames.order(" & B", true));
     }
 
+    @Test public void frenchSaysEtBetweenTheNames() {
+        assertEquals("Bob et Ann", GreetingNames.shown(GreetingNames.order("Ann & Bob", true), "fr"));
+        assertEquals("Joyeux anniversaire de mariage, Ann et Bob",
+                GreetingNames.shown("Joyeux anniversaire de mariage, Ann & Bob", "fr"));
+        assertEquals("Ann & Bob", GreetingNames.shown("Ann & Bob", "en"));
+        assertEquals("Ann", GreetingNames.shown("Ann", "fr"));
+    }
+
     @Test public void christmasAndNewYearHaveTheirOwnGreeting() {
         assertEquals(Greetings.NONE, Greetings.special(java.time.LocalDate.of(2026, 12, 24), 16));
         assertEquals(Greetings.CHRISTMAS_EVE, Greetings.special(java.time.LocalDate.of(2026, 12, 24), 17));

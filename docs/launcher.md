@@ -171,7 +171,7 @@ Auto, Home then waits under a plain cover with the family's names and appears on
 **The greeting.** In French, English and Hebrew each part of the day has several greetings ("Bonjour",
 "Belle journée", "Coucou"...; `greetings_morning`, `_afternoon`, `_evening`, `_night`), one drawn on each
 return to Home. Christmas Eve and New Year's Eve evenings, Christmas Day and New Year's Day have their own.
-With two names joined by " & " ("Ann & Bob"), they come in a random order too.
+With two names joined by " & " ("Ann & Bob"), they come in a random order too; a TV in French shows "et" for the "&".
 The date beside the clock shows the year (`date_format_year`).
 
 **The family's names and own days.** The names the greeting is for, birthdays, a wedding anniversary or a day of

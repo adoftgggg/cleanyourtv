@@ -1393,7 +1393,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         clockCover = new FrameLayout(this);
         clockCover.setBackgroundColor(COVER_COLOR);
         TextView names = new TextView(this);
-        names.setText(Celebrations.names(this, Config.load(this).greetingName));
+        names.setText(GreetingNames.shown(Celebrations.names(this, Config.load(this).greetingName),
+                getResources().getConfiguration().getLocales().get(0).getLanguage()));
         names.setTextColor(0xE6FFFFFF);
         names.setTextSize(34);
         names.setLetterSpacing(0.02f);
@@ -3560,7 +3561,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             celebration = Celebrations.monthly(celebrations, today);
         }
         if (celebration != null) {
-            greeting.setText(celebration);
+            greeting.setText(GreetingNames.shown(celebration, lang));
             greeting.setTextColor(greetingColor);
         } else if (!festiveGreeting.isEmpty()) {
             greeting.setText(festiveGreeting);
@@ -3569,7 +3570,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         } else {
             String word = Greetings.word(getResources(), lang, res, today, hour, greetingDraw);
             greeting.setText(greetingName.isEmpty() ? word
-                    : getString(R.string.greeting_with_name, word, GreetingNames.order(greetingName, namesSwapped)));
+                    : getString(R.string.greeting_with_name, word,
+                            GreetingNames.shown(GreetingNames.order(greetingName, namesSwapped), lang)));
             greeting.setTextColor(greetingColor);
         }
         if (shamsi) shamsiDate.setText(Shamsi.today(getResources()));

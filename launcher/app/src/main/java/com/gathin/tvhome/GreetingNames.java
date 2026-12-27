@@ -15,4 +15,9 @@ final class GreetingNames {
         if (first.isEmpty() || second.isEmpty()) return name;
         return second + AND + first;
     }
+
+    /** What the screen shows: " & " is how names are written in the file; French says "et". */
+    static String shown(String text, String language) {
+        return "fr".equals(language) ? text.replace(AND, " et ") : text;
+    }
 }
