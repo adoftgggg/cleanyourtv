@@ -39,12 +39,12 @@ final class Band {
     private final Plate plate;
     /** The artwork, as large as the card and with square corners: the card rounds them. */
     private final Bitmap art;
-    /** The logo alone (LogoLight), at half the card's size; null when it cannot be told apart. */
-    final LogoLight.Logo<Bitmap> logo;
+    /** The logo lit up (LogoLight), at half the card's size; null when it cannot be told apart. */
+    final Bitmap logo;
     private final String name;
     final int width, height;
 
-    Band(Plate plate, Bitmap art, LogoLight.Logo<Bitmap> logo, String name, int width, int height) {
+    Band(Plate plate, Bitmap art, Bitmap logo, String name, int width, int height) {
         this.plate = plate;
         this.art = art;
         this.logo = logo;
@@ -54,8 +54,7 @@ final class Band {
     }
 
     int kilobytes() {
-        int masks = logo == null ? 0 : (logo.strokes == null ? 0 : 1) + (logo.glow == null ? 0 : 1);   // a quarter each
-        return art.getWidth() * art.getHeight() * (4 + masks) / 1024 + 1;
+        return art.getWidth() * art.getHeight() * (logo == null ? 4 : 5) / 1024 + 1;   // the logo is a quarter of the art
     }
 
     /** How long one app takes to give way to the next, in milliseconds, and how far the old artwork moves meanwhile. */

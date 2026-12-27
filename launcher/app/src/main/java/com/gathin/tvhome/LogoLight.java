@@ -14,18 +14,12 @@ final class LogoLight {
     private LogoLight() {
     }
 
-    /** A logo in two parts, each null when it has none: its coloured and dark strokes, and the glow round its white ones. */
-    static final class Logo<T> {
-        final T strokes, glow;
-
-        Logo(T strokes, T glow) {
-            this.strokes = strokes;
-            this.glow = glow;
-        }
-    }
-
-    /** The logo's shape as white masks, their alpha the shape, or null when the banner has no logo to tell apart. */
-    static Logo<int[]> find(int[] px, int w, int h) {
+    /**
+     * The logo lit up, as a white mask (its alpha the light): the logo itself and the light it spills over its edges,
+     * close and strong, then wide and faint. One rule for every app: white strokes light up fully, coloured and dark
+     * ones a little less, so they can still be read. Null when the banner has no logo to tell apart.
+     */
+    static int[] find(int[] px, int w, int h) {
         if (w < 8 || h < 8) return null;
         float[][] left = new float[3][h], right = new float[3][h], top = new float[3][w], bottom = new float[3][w];
         for (int y = 0; y < h; y++) {
@@ -40,9 +34,7 @@ final class LogoLight {
                 bottom[c][x] = (part(px[(h - 2) * w + x], c) + part(px[(h - 3) * w + x], c) + part(px[(h - 4) * w + x], c)) / 3f;
             }
         }
-        int[] strokes = new int[w * h];
-        float[] whites = new float[w * h];
-        boolean anyStroke = false, anyWhite = false;
+        float[] light = new float[w * h], most = new float[w * h];
         double covered = 0;
         for (int y = 0; y < h; y++) {
             float v = y / (float) (h - 1);
@@ -61,27 +53,17 @@ final class LogoLight {
                 if (a <= 0f) continue;
                 covered += a;
                 float pale = smooth((least - 130f) / 80f);
-                int white = Math.round(255 * a * pale), stroke = Math.round(255 * a * (1f - pale));
-                strokes[y * w + x] = stroke << 24 | 0xFFFFFF;
-                whites[y * w + x] = white;
-                anyStroke |= stroke > 127;
-                anyWhite |= white > 127;
+                light[y * w + x] = 255 * a * (0.6f + 0.4f * pale);
+                most[y * w + x] = 255 * (1f - 0.26f * a * (1f - pale));
             }
         }
         double share = covered / (w * h);
         if (share > MOST || share < LEAST) return null;
-        return new Logo<>(anyStroke ? strokes : null, anyWhite ? glow(whites, w, h) : null);
-    }
-
-    /**
-     * The light white strokes give off: white cannot get any brighter, so what shows is the light spilling over their
-     * edges, close and strong, then wide and faint. Dimming them instead only made them look dirty.
-     */
-    private static int[] glow(float[] whites, int w, int h) {
-        float[] near = blur(whites, w, h, Math.max(1, w / 130)), wide = blur(whites, w, h, Math.max(2, w / 38));
+        float[] near = blur(light, w, h, Math.max(1, w / 130)), wide = blur(light, w, h, Math.max(2, w / 38));
         int[] out = new int[w * h];
         for (int i = 0; i < out.length; i++) {
-            out[i] = Math.min(255, Math.round(Math.max(near[i] * 1.8f, wide[i] * 1.6f))) << 24 | 0xFFFFFF;
+            float limit = most[i] == 0f ? 255f : most[i];
+            out[i] = Math.round(Math.min(limit, Math.max(near[i] * 1.8f, wide[i] * 1.6f))) << 24 | 0xFFFFFF;
         }
         return out;
     }

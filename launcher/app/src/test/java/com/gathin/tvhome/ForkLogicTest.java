@@ -278,12 +278,14 @@ public class ForkLogicTest {
                 px[y * w + x] = bar ? 0xFFFFFFFF : 0xFF000000 | (y * 3) << 8 | 0x40 + y * 3;
             }
         }
-        LogoLight.Logo<int[]> logo = LogoLight.find(px, w, h);
-        assertNull(logo.strokes);
-        assertEquals(255, logo.glow[18 * w + 32] >>> 24);
-        assertTrue(logo.glow[13 * w + 32] >>> 24 > 0);   // it spills over the strokes' edges
-        assertEquals(0, logo.glow[5 * w + 32] >>> 24);
-        assertEquals(0, logo.glow[31 * w + 8] >>> 24);
+        int[] logo = LogoLight.find(px, w, h);
+        assertEquals(255, logo[18 * w + 32] >>> 24);
+        assertTrue(logo[13 * w + 32] >>> 24 > 0);   // it spills over the strokes' edges
+        assertEquals(0, logo[5 * w + 32] >>> 24);
+        assertEquals(0, logo[31 * w + 8] >>> 24);
+        for (int i = 0; i < px.length; i++) px[i] = px[i] == 0xFFFFFFFF ? 0xFFE50914 : 0xFFFFFFFF;   // red on white
+        int red = LogoLight.find(px, w, h)[18 * w + 32] >>> 24;
+        assertTrue(red > 150 && red < 220);   // lit the same way, and still to be read
         java.util.Arrays.fill(px, 0xFF0578FF);
         assertNull(LogoLight.find(px, w, h));   // no logo, no light
     }

@@ -210,17 +210,12 @@ final class HeroBanner {
             int[] small = new int[lw * lh];
             half.getPixels(small, 0, lw, 0, 0, lw, lh);
             half.recycle();
-            LogoLight.Logo<int[]> found = LogoLight.find(small, lw, lh);
-            LogoLight.Logo<Bitmap> logo = found == null ? null
-                    : new LogoLight.Logo<>(mask(found.strokes, lw, lh), mask(found.glow, lw, lh));
+            int[] found = LogoLight.find(small, lw, lh);
+            Bitmap logo = found == null ? null : gpu(Bitmap.createBitmap(found, lw, lh, Bitmap.Config.ARGB_8888));
             return new Band(plate(iw, ih, pad), gpu(face), logo, label, w, h);
         } catch (OutOfMemoryError e) {
             return null;
         }
-    }
-
-    private static Bitmap mask(int[] px, int w, int h) {
-        return px == null ? null : gpu(Bitmap.createBitmap(px, w, h, Bitmap.Config.ARGB_8888));
     }
 
     /** Worker thread only: the card all bands share, made again when its size changes. */
