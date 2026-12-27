@@ -57,11 +57,17 @@ final class Band {
         return art.getWidth() * art.getHeight() * (logo == null ? 4 : 5) / 1024 + 1;   // the logo is a quarter of the art
     }
 
-    /** How long one app takes to give way to the next, in milliseconds, and how far the old artwork moves meanwhile. */
-    static final int CHANGE_MS = 520;
+    /** How long one app takes to give way to the next, then to the end of the light on its logo, in milliseconds. */
+    static final int CHANGE_MS = 520, WHOLE_MS = 1680;
+    private static final int LIGHT_FROM_MS = 330;
+    /** How many apps on their way out are still drawn when somebody runs along the dock. */
+    private static final int CHAIN = 3;
+    /** How far the old artwork moves while it is pushed out. */
     private static final float DEPTH = 0.32f;
     private static final android.view.animation.Interpolator PUSH =
             new android.view.animation.PathInterpolator(0.3f, 0.3f, 0.2f, 1f);
+    private static final android.view.animation.Interpolator LIGHT =
+            new android.view.animation.PathInterpolator(0.4f, 0f, 0.35f, 1f);
 
     /** Where ms lies between two moments, 0 to 1. */
     static float span(float ms, float start, float end) {
@@ -111,13 +117,31 @@ final class Band {
         /** The app this one takes over from, until the change is done. */
         private Picture last;
         private int wayX, wayY;
-        private float lastName;
-        private float cardAlpha = 1f, pushed = 1f, nameIn = 1f, nameSlide = 1f, lastNameOut = 1f;
+        /** Nothing was on screen before it: it fades in. */
+        private boolean first;
+        /** The leaving name as it was when this one took over: how much of it showed, and how far from its place. */
+        private float lastName, lastNameX, lastNameY;
+        private float cardAlpha = 1f, pushed = 1f, nameIn = 1f, nameSlide = 1f, lastNameOut = 1f, lightAt = 1f;
+        /** Where this picture is in its own time, and where the last one was in its when this one took over. */
+        private float clock = WHOLE_MS, lastClock;
+        private final LogoShine shine = logo == null ? null : new LogoShine(logo, plate.height);
 
-        /** Takes over from the band on screen (null for none), moving the way given: -1, 0 or 1 across and down. */
+        /**
+         * Takes over from the band on screen (null for none), moving the way given: -1, 0 or 1 across and down. That one
+         * may be in the middle of its own change: it goes on with it, light and all, while it is pushed out.
+         */
         void replace(Picture before, int x, int y) {
             last = before;
-            lastName = before == null ? 0f : before.nameIn;
+            first = before == null;
+            if (before != null) {
+                lastClock = before.clock;
+                lastName = before.nameIn;
+                lastNameX = before.nameX();
+                lastNameY = before.nameY();
+                Picture oldest = before;
+                for (int i = 1; i < CHAIN && oldest != null; i++) oldest = oldest.last;
+                if (oldest != null) oldest.last = null;
+            }
             wayX = x;
             wayY = x == 0 ? y : 0;
             if (wayX == 0 && wayY == 0) wayX = 1;
@@ -125,18 +149,29 @@ final class Band {
         }
 
         /**
-         * The change after ms milliseconds, over CHANGE_MS. The card and its shadow never move: inside it the new
-         * artwork pushes the old one out, which gives way more slowly, as if it lay deeper. The old name is gone before
-         * the new one arrives.
+         * This picture ms milliseconds after it took over, up to WHOLE_MS. The card and its shadow never move: inside
+         * it the new artwork pushes the old one out, which gives way more slowly, as if it lay deeper. The old name is
+         * gone before the new one arrives; then the light passes over the logo.
          */
         void step(float ms) {
-            cardAlpha = last == null ? span(ms, 0, 260) : 1f;
-            pushed = last == null ? 1f : PUSH.getInterpolation(span(ms, 0, 460));
+            clock = ms;
+            cardAlpha = first ? span(ms, 0, 260) : 1f;
+            pushed = PUSH.getInterpolation(span(ms, 0, 460));
             lastNameOut = span(ms, 0, 110);
             nameIn = span(ms, 100, 320);
             nameSlide = PUSH.getInterpolation(span(ms, 100, CHANGE_MS));
+            lightAt = LIGHT.getInterpolation(span(ms, LIGHT_FROM_MS, WHOLE_MS));
+            if (last != null) last.step(Math.min(WHOLE_MS, lastClock + ms));
             if (ms >= CHANGE_MS) last = null;
             invalidateSelf();
+        }
+
+        private float nameX() {
+            return wayX * 44 * type.density * (1f - nameSlide);
+        }
+
+        private float nameY() {
+            return wayY * 26 * type.density * (1f - nameSlide);
         }
 
         Picture(Type type) {
@@ -158,25 +193,7 @@ final class Band {
             at.offset(getBounds().left, getBounds().top);
             plain.setAlpha(Math.round(255 * cardAlpha));
             c.drawBitmap(plate.shadow, at.left - plate.pad, at.top - plate.pad, plain);
-            if (last != null && pushed < 1f) {
-                float dx = wayX * at.width() * (1f - pushed), dy = wayY * at.height() * (1f - pushed);
-                // The old artwork, in the part of the card the new one has not reached yet.
-                float l = at.left, t = at.top, r = at.right, b = at.bottom;
-                if (wayX > 0) r = at.left + dx; else if (wayX < 0) l = at.right + dx;
-                if (wayY > 0) b = at.top + dy; else if (wayY < 0) t = at.bottom + dy;
-                c.save();
-                c.clipRect(Math.round(l), Math.round(t), Math.round(r), Math.round(b));
-                last.art(c, at, -wayX * at.width() * DEPTH * pushed, -wayY * at.height() * DEPTH * pushed, 1f);
-                shade(c, wayX > 0 ? r : wayX < 0 ? l : wayY > 0 ? b : t);
-                c.restore();
-                c.save();
-                c.clipRect(Math.round(at.left + Math.max(0, dx)), Math.round(at.top + Math.max(0, dy)),
-                        Math.round(at.right + Math.min(0, dx)), Math.round(at.bottom + Math.min(0, dy)));
-                art(c, at, dx, dy, 1f);
-                c.restore();
-            } else {
-                art(c, at, 0f, 0f, cardAlpha);
-            }
+            inside(c, at, 0f, 0f);
             rim.setStyle(Paint.Style.STROKE);
             rim.setStrokeWidth(1.5f);
             rim.setColor(plate.rim);
@@ -185,10 +202,35 @@ final class Band {
 
             float y = at.centerY();
             if (last != null && lastNameOut < 1f) {
-                last.words(c, y, lastName * (1f - lastNameOut), -wayX * 14 * type.density * lastNameOut,
-                        -wayY * 10 * type.density * lastNameOut);
+                last.words(c, y, lastName * (1f - lastNameOut), lastNameX - wayX * 14 * type.density * lastNameOut,
+                        lastNameY - wayY * 10 * type.density * lastNameOut);
             }
-            words(c, y, nameIn, wayX * 44 * type.density * (1f - nameSlide), wayY * 26 * type.density * (1f - nameSlide));
+            words(c, y, nameIn, nameX(), nameY());
+        }
+
+        /** What the card shows: this artwork, moved by ox, oy, and what it is pushing out, itself perhaps still arriving. */
+        private void inside(Canvas c, RectF card, float ox, float oy) {
+            if (last == null || pushed >= 1f) {
+                art(c, card, ox, oy, cardAlpha);
+                if (shine != null) shine.draw(c, card, ox, oy, lightAt);
+                return;
+            }
+            float dx = wayX * card.width() * (1f - pushed), dy = wayY * card.height() * (1f - pushed);
+            float l = card.left + ox, t = card.top + oy, r = card.right + ox, b = card.bottom + oy;
+            // The old artwork, in the part of the card the new one has not reached yet.
+            float seam = wayX > 0 ? l + dx : wayX < 0 ? r + dx : wayY > 0 ? t + dy : b + dy;
+            c.save();
+            c.clipRect(Math.round(wayX < 0 ? seam : l), Math.round(wayY < 0 ? seam : t), Math.round(wayX > 0 ? seam : r),
+                    Math.round(wayY > 0 ? seam : b));
+            last.inside(c, card, ox - wayX * card.width() * DEPTH * pushed, oy - wayY * card.height() * DEPTH * pushed);
+            shade(c, card, seam);
+            c.restore();
+            c.save();
+            c.clipRect(Math.round(wayX > 0 ? seam : l), Math.round(wayY > 0 ? seam : t), Math.round(wayX < 0 ? seam : r),
+                    Math.round(wayY < 0 ? seam : b));
+            art(c, card, ox + dx, oy + dy, 1f);
+            if (shine != null) shine.draw(c, card, ox + dx, oy + dy, lightAt);
+            c.restore();
         }
 
         /** This app's artwork moved by dx, dy, seen through the card's round corners. */
@@ -201,12 +243,12 @@ final class Band {
         }
 
         /** The new artwork's soft shadow on the old one, along the line where they meet. */
-        private void shade(Canvas c, float line) {
+        private void shade(Canvas c, RectF card, float line) {
             float reach = 34 * type.density;
             float x = wayX * reach, y = wayY * reach;
             edge.setShader(wayX != 0 ? new LinearGradient(line, 0, line - x, 0, 0x59000000, 0, Shader.TileMode.CLAMP)
                     : new LinearGradient(0, line, 0, line - y, 0x59000000, 0, Shader.TileMode.CLAMP));
-            c.drawRoundRect(at, plate.radius, plate.radius, edge);
+            c.drawRoundRect(card, plate.radius, plate.radius, edge);
         }
 
         private void words(Canvas c, float centerY, float alpha, float dx, float dy) {

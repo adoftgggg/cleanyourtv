@@ -116,6 +116,16 @@ public class GlassView extends View {
         invalidate();
     }
 
+    /** The last colour and corners another one was drawn with: this one takes its place as it goes. */
+    void like(GlassView other) {
+        glowRgb = other.shownRgb;
+        radius = other.shownRadius;
+        invalidate();
+    }
+
+    private int shownRgb = 0xFFFFFF;
+    private float shownRadius;
+
     /** One of Config's GLASS_* styles. */
     void setStyle(String style) {
         flat = Config.GLASS_RIM.equals(style) || Config.GLASS_HALO.equals(style);
@@ -139,6 +149,8 @@ public class GlassView extends View {
 
     @Override
     protected void onDraw(Canvas canvas) {
+        shownRgb = glowRgb;
+        shownRadius = radius;
         float inset = pad();   // room for the glow
         rect.set(inset, inset, getWidth() - inset, getHeight() - inset);
         if (lift) {

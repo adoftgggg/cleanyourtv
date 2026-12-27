@@ -171,8 +171,6 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     /** The app whose banner is wanted (null: none), and the one heroBanner shows. */
     private String heroBannerWanted, heroBannerKey;
     private HeroBanner heroBanners;
-    /** The card's light sweep and slow drift (HeroMotion). */
-    private HeroMotion heroMotion;
     /** The card shows whole: sharp artwork, not a watermark. */
     private static final float BACKDROP_ALPHA = 1f;
     /** Where the card may sit, set by showHeroBanner: the room's top and height, and the side margin. */
@@ -596,7 +594,6 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         lightAppearance = (getResources().getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
                 == android.content.res.Configuration.UI_MODE_NIGHT_NO;
         heroBanners = new HeroBanner(this, handler, this::onHeroBanner, heroCardStyle());
-        heroMotion = new HeroMotion();
         glass.setLight(lightAppearance);
         cinematic = cfg.cinematicHome;
         glowStyle = cfg.glowStyle;
@@ -846,6 +843,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                 glassTargetY -= dy;
                 glassScrollShift -= dy;
                 glass.setTranslationY(glass.getTranslationY() - dy);
+                if (glassLeft != null) glassLeft.setTranslationY(glassLeft.getTranslationY() - dy);
                 // single_row scrolls sideways: the same bookkeeping on the other axis.
                 if (dx != 0) {
                     glassTargetX -= dx;
@@ -1604,7 +1602,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         hero.animate().cancel();
         ambient.animate().cancel();
         heroArt.animate().cancel();
-        if (heroMotion != null) heroMotion.pause();
+        if (bandSwap != null) bandSwap.end();
         handler.removeCallbacks(minuteTick);
         handler.removeCallbacks(openWhenOnline);
         startPending = null;   // leaving Home before the network came back: the boot's app stays closed
@@ -1700,7 +1698,6 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         if (autoUpdate != null) autoUpdate.shutdown();
         heroBanners.shutdown();
         handler.removeCallbacks(coverWatch);
-        if (heroMotion != null) heroMotion.cancel();
         if (bandSwap != null) bandSwap.end();
         handler.removeCallbacks(bandsAhead);
         unregisterReceiver(packageReceiver);
@@ -2169,6 +2166,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         boolean lifted = advancedEffects && !DockSlots.inDockRow(dockRow, singleRow, position, COLUMNS);
         float y = r.exactCenterY() - h / 2f - (lifted ? 4f * density : 0f);
 
+        leaving.set(glass.getTranslationX(), glass.getTranslationY());
         ViewGroup.LayoutParams lp = glass.getLayoutParams();
         if (lp.width != (int) w || lp.height != (int) h || card.getWidth() != glassCardW) {
             lp.width = (int) w;
@@ -2206,6 +2204,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             glass.setTranslationX(x);
             glass.setTranslationY(y);
             if (!sameTile) {
+                leaveShadow();
                 glass.animate().cancel();
                 glass.setAlpha(0f);
                 glass.setScaleX(1f / scale);
@@ -2252,6 +2251,36 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             grid.requestChildRectangleOnScreen(item, revealRect, reducedMotion);
         }
         dimOthers();
+    }
+
+    /** The raised tile's shadow, going down with the tile focus has just left. */
+    private GlassView glassLeft;
+    private final android.graphics.PointF leaving = new android.graphics.PointF();
+
+    private void leaveShadow() {
+        if (glass.getWidth() <= 0) return;
+        if (glassLeft == null) {
+            glassLeft = new GlassView(this, null);
+            glassLeft.setLight(lightAppearance);
+            glassLeft.setStyle(glassStyle);
+            glassLeft.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            root.addView(glassLeft, root.indexOfChild(glass), new FrameLayout.LayoutParams(glass.getWidth(), glass.getHeight()));
+        }
+        ViewGroup.LayoutParams lp = glassLeft.getLayoutParams();
+        if (lp.width != glass.getWidth() || lp.height != glass.getHeight()) {
+            lp.width = glass.getWidth();
+            lp.height = glass.getHeight();
+            glassLeft.setLayoutParams(lp);
+        }
+        glassLeft.like(glass);
+        glassLeft.animate().cancel();
+        glassLeft.setTranslationX(leaving.x);
+        glassLeft.setTranslationY(leaving.y);
+        glassLeft.setAlpha(glass.getAlpha());
+        glassLeft.setScaleX(glass.getScaleX());
+        glassLeft.setScaleY(glass.getScaleY());
+        float rest = 1f / adapter.focusScale();
+        glassLeft.animate().alpha(0f).scaleX(rest).scaleY(rest).setDuration(170).start();
     }
 
     /** Refits the glass to the focused holder once the grid layout and tile dimensions settle. */
@@ -2529,7 +2558,11 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             else if (heroBanner.getAlpha() < BACKDROP_ALPHA) heroBanner.animate().alpha(BACKDROP_ALPHA).setDuration(300).start();
             return;
         }
-        if (bandSwap != null) bandSwap.end();
+        if (bandSwap != null) {   // in the middle of a change: the new one starts from what is on screen, not from its end
+            bandSwap.removeAllListeners();
+            bandSwap.cancel();
+            bandSwap = null;
+        }
         heroBannerNext.animate().cancel();
         final ImageView in = heroBannerNext, out = heroBanner;
         placeHeroCard(in, band);
@@ -2544,7 +2577,6 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             out.setImageDrawable(null);
         } else {
             swapBands(in, out);
-            if (heroMotion != null) heroMotion.shine(in, band.face(bandType), band.logo, 330);
         }
         heroBanner = in;
         heroBannerNext = out;
@@ -2573,15 +2605,14 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         in.setAlpha(BACKDROP_ALPHA);
         out.setAlpha(0f);
         out.setImageDrawable(null);
-        out.setForeground(null);
-        ValueAnimator swap = ValueAnimator.ofFloat(0f, Band.CHANGE_MS);
-        swap.setDuration(Band.CHANGE_MS);
+        ValueAnimator swap = ValueAnimator.ofFloat(0f, Band.WHOLE_MS);
+        swap.setDuration(Band.WHOLE_MS);
         swap.setInterpolator(null);
         swap.addUpdateListener(a -> next.step((float) a.getAnimatedValue()));
         swap.addListener(new android.animation.AnimatorListenerAdapter() {
             @Override
             public void onAnimationEnd(android.animation.Animator a) {
-                next.step(Band.CHANGE_MS);
+                next.step(Band.WHOLE_MS);
                 if (bandSwap == a) bandSwap = null;
             }
         });
@@ -2620,7 +2651,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     private void fadeOutHeroBanner() {
         heroBannerWanted = null;
         heroName.setVisibility(View.VISIBLE);
-        if (heroMotion != null) heroMotion.pause();
+        if (bandSwap != null) bandSwap.end();
         if (heroBanner == null || heroBackdrop.getVisibility() != View.VISIBLE) return;
         if (!animations || reducedMotion) {
             hideHeroBanner();
@@ -2637,7 +2668,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     private void hideHeroBanner() {
         heroBannerWanted = null;
         heroName.setVisibility(View.VISIBLE);
-        if (heroMotion != null) heroMotion.pause();
+        if (bandSwap != null) bandSwap.end();
         if (heroBanner == null) return;
         heroBanner.animate().cancel();
         heroBannerNext.animate().cancel();

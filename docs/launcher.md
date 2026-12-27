@@ -137,6 +137,9 @@ soft white light passes over the app's logo, the very same for every app, always
 Only the logo takes it, lighting up and spilling a little over its edges: `LogoLight` works out the banner's background
 from its edges, and what differs from it is the logo. A banner that is a picture, with no logo to tell apart, gets none.
 
+Moving on before a change is over never cuts it: the next one starts from what is on screen, and the app being pushed out
+finishes its own movement, light included, on its way.
+
 **The focused tile** rises: it grows and casts a soft shadow of its app's colour, with a fine white edge instead of a
 frame (`glass_style` `lift`; `halo`, `rim` and `glass` keep the frame).
 
