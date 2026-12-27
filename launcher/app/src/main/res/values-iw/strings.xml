@@ -49,15 +49,10 @@
     <string name="home_settings">בחירת מסך הבית כברירת מחדל</string>
     <string name="home_settings_help">כדי להפסיק להשתמש ב־CleanYourTV כמסך הבית, יש לבחור במסך הבית המקורי. כדי לחזור, יש לבחור ב־CleanYourTV. אפליקציית מסך הבית המקורית חייבת להיות פעילה, והטלוויזיה צריכה לתמוך בבחירת מסך בית. אם האפליקציה הושבתה, יש להפעיל תחילה את סקריפט השחזור.</string>
     <string name="launcher_settings">הגדרות מסך הבית</string>
-    <string name="settings_section_layout">פריסה</string>
     <string name="settings_section_look">מראה</string>
     <string name="settings_section_system">מערכת</string>
-    <string name="night_mode_state">מצב לילה (מסך כהה יותר מ־22:00 עד 07:00): %1$s</string>
-    <string name="weather_city_state">מזג אוויר מעל התאריך: %1$s</string>
-    <string name="appearance_state">מראה: %1$s</string>
     <string name="appearance_dark">כהה</string>
     <string name="appearance_light">בהיר</string>
-    <string name="auto_update_state">עדכונים אוטומטיים: %1$s</string>
     <string name="auto_update_ready">CleanYourTV %1$s מוכן: יש לאשר את ההתקנה.</string>
     <string name="auto_update_permission">CleanYourTV %1$s מוכן. כדי להתקין אותו, יש לאפשר ל־CleanYourTV להתקין אפליקציות בהגדרות מסך הבית, עדכון.</string>
     <string name="weather_search_title">עיר למזג האוויר</string>
@@ -188,7 +183,6 @@
     <string name="settings_version">CleanYourTV %1$s</string>
     <string name="weather_title">מזג אוויר</string>
     <string name="weather_help">מציג את מזג האוויר מעל התאריך במסך הבית. יש להקליד את שם העיר ולבחור אותה מהרשימה; רק השם, ולאחר מכן המיקום, יוצאים מהטלוויזיה.</string>
-    <string name="appearance_auto">אוטומטי</string>
     <string name="appearance_auto_light_until">אוטומטי · בהיר עד %1$s</string>
     <string name="appearance_auto_dark_until">אוטומטי · כהה עד %1$s</string>
     <string name="appearance_help">כהה, בהיר או אוטומטי: בהיר מהזריחה עד השקיעה, לפי עיר מזג האוויר. מסך הבית מתחלף מעצמו בזריחה ובשקיעה.</string>

@@ -53,15 +53,10 @@
     <string name="card_state_new_key">Nouvelle clé</string>
     <string name="card_state_new_label">Nouveau nom</string>
     <string name="launcher_settings">Paramètres du lanceur</string>
-    <string name="settings_section_layout">Disposition</string>
     <string name="settings_section_look">Apparence</string>
     <string name="settings_section_system">Système</string>
-    <string name="night_mode_state">Mode nuit (plus sombre de 22 h à 7 h) : %1$s</string>
-    <string name="weather_city_state">Météo au-dessus de la date : %1$s</string>
-    <string name="appearance_state">Apparence : %1$s</string>
     <string name="appearance_dark">Sombre</string>
     <string name="appearance_light">Clair</string>
-    <string name="auto_update_state">Mises à jour automatiques : %1$s</string>
     <string name="auto_update_ready">CleanYourTV %1$s est prêt : confirmez l\'installation.</string>
     <string name="auto_update_permission">CleanYourTV %1$s est prêt. Pour l\'installer, autorisez CleanYourTV à installer des applications dans Paramètres du lanceur, Mise à jour.</string>
     <string name="weather_search_title">Ville pour la météo</string>
@@ -143,7 +138,6 @@
     <string name="settings_version">CleanYourTV %1$s</string>
     <string name="weather_title">Météo</string>
     <string name="weather_help">Affiche la météo au-dessus de la date sur l\'accueil. Tapez votre ville et choisissez-la dans la liste ; seuls son nom, puis sa position, quittent le téléviseur.</string>
-    <string name="appearance_auto">Auto</string>
     <string name="appearance_auto_light_until">Auto · clair jusqu\'à %1$s</string>
     <string name="appearance_auto_dark_until">Auto · sombre jusqu\'à %1$s</string>
     <string name="appearance_help">Sombre, clair ou automatique : clair du lever au coucher du soleil, calculés pour la ville de la météo. L\'accueil change tout seul quand le soleil se lève ou se couche.</string>

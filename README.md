@@ -1,3 +1,9 @@
+> **This is a personal fork** of [Gathin23/cleanyourtv](https://github.com/Gathin23/cleanyourtv), with its own launcher:
+> a large clock with the weather, a background in the colour of the focused app, light and dark that follow the sun, and
+> updates from the TV itself. Tried on a Xiaomi TV Box S (2nd Gen), Android TV 11.
+> [Download the latest version](https://github.com/adoftgggg/cleanyourtv/releases/latest) ·
+> [What it changes](docs/launcher.md). Everything else on this page is the original project's work.
+
 <p align="center">
   <a href="https://cleanyour.tv"><img src="https://raw.githubusercontent.com/Gathin23/cleanyourtv/main/docs/banner.png" alt="CleanYourTV. Your TV, minus the ads. Strip the bloatware from any Android TV or Google TV over Wi-Fi and replace the ad-filled home screen with a clean launcher that looks like an Apple TV. No root, no cable, nothing uninstalled, and a one-line restore." width="800"></a>
 </p>
@@ -217,6 +223,7 @@ tools/venv/bin/python -I tools/wallpaper_prep.py ~/Pictures/trip mytheme/wallpap
 | [`tools/screendiff.py`](tools/screendiff.py) | Compares a before and an after screenshot pixel by pixel, leaving out the clock or anything you mask, and writes the pair with your Wi-Fi name blurred. Optional, like the trace tools. [Guide](tools/screendiff.md). |
 | [`tools/race_calendar.py`](tools/race_calendar.py) | Writes this season's F1 calendar into a theme for race-weekend mode, from the free Jolpica API. |
 | [`launcher/build-and-install.sh`](launcher/build-and-install.sh) | Builds a shrunk release (about 609 KB), installs it, switches Home, and rolls back if Home does not land on it. |
+| [`tools/release.ps1`](tools/release.ps1) | This fork only: builds, checks and drafts a launcher release, then publishes it on a second command (Windows). |
 | [`tools/subset_font.py`](tools/subset_font.py) | Rewrites the launcher's font at the weights `res/font/outfit*.xml` asks for, keeping **every** codepoint the original carried — installed app labels and theme greetings are drawn at runtime, so none can be predicted away. `--check` verifies the committed file against the pinned original and fails by name on any character it lost; `--verify-outlines` compares every outline and advance weight by weight. Regeneration is byte-for-byte reproducible. Needs `fontTools` (`pip install fonttools`); run it only when the font changes. |
 
 The scripts never leave the TV without a Home app: they only disable a stock launcher they recognise,

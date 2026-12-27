@@ -192,4 +192,5 @@ if ($LASTEXITCODE -ne 0) { Fail "could not download the draft's files" }
 Test-ReleaseFiles $check $VersionCode $Version | Out-Null
 Ok "the draft's files check out"
 
-Write-Host "`nDraft ready. Publish it with:  tools\release.ps1 -Version $Version -Publish" -ForegroundColor Yellow
+$next = "tools\release.ps1 -Version $Version -Publish"
+Write-Host "`nDraft ready. Publish it with:  $next" -ForegroundColor Yellow

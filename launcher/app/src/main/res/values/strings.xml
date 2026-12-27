@@ -51,15 +51,10 @@
     <string name="home_settings">Choose default home</string>
     <string name="home_settings_help">Select your original home to stop using CleanYourTV as Home, or CleanYourTV to switch back. The original launcher must be enabled and your TV must provide a home picker; use the restore script first if it was disabled.</string>
     <string name="launcher_settings">Launcher settings</string>
-    <string name="settings_section_layout">Layout</string>
     <string name="settings_section_look">Appearance</string>
     <string name="settings_section_system">System</string>
-    <string name="night_mode_state">Night mode (dimmer from 10 pm to 7 am): %1$s</string>
-    <string name="weather_city_state">Weather above the date: %1$s</string>
-    <string name="appearance_state">Appearance: %1$s</string>
     <string name="appearance_dark">Dark</string>
     <string name="appearance_light">Light</string>
-    <string name="auto_update_state">Automatic updates: %1$s</string>
     <string name="auto_update_ready">CleanYourTV %1$s is ready: confirm the installation.</string>
     <string name="auto_update_permission">CleanYourTV %1$s is ready. To install it, allow CleanYourTV to install apps in Launcher settings, Update.</string>
     <string name="weather_search_title">City for the weather</string>
@@ -194,7 +189,6 @@
     <string name="settings_version">CleanYourTV %1$s</string>
     <string name="weather_title">Weather</string>
     <string name="weather_help">Shows the weather above the date on Home. Type your city and pick it from the list; only its name, then its position, leave the TV.</string>
-    <string name="appearance_auto">Auto</string>
     <string name="appearance_auto_light_until">Auto · light until %1$s</string>
     <string name="appearance_auto_dark_until">Auto · dark until %1$s</string>
     <string name="appearance_help">Dark, light, or auto: light from sunrise to sunset, computed for the weather city. Home changes by itself when the sun rises or sets.</string>

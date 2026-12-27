@@ -173,7 +173,7 @@ def lines_problems(text, resolve, block_of):
                 found.append(
                     f"{token} -{flag}: {token} declares {', '.join('-' + n for n in declared)}, "
                     f"so PowerShell refuses the script and nothing runs")
-            elif len(matches) > 1:
+            elif len(matches) > 1 and low not in matches:   # a full name is never ambiguous (-Version, -VersionCode)
                 found.append(f"{token} -{flag}: matches {', '.join('-' + n for n in matches)}")
         # A stock-launcher package name is what a reader types after the list, but the list is the
         # only positional parameter: the package has to be the flag's value.
