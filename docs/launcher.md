@@ -158,7 +158,7 @@ frame, while the other tiles go a little darker (`glass_style` `lift`; `halo`, `
 Going down, each row takes the dock's place in turn; dots at the right edge say
 which row this is, with a chevron where more rows lie.
 
-**The top bar.** Beside Wi-Fi, a gear opens the TV's own settings and a round button opens Launcher settings.
+**The top bar.** Beside Wi-Fi, a round button opens Launcher settings and, last, a gear the TV's own settings.
 Only one of the three shows its name: the one with focus, else Wi-Fi; moving along them, the focused one widens
 to its name while the others fold to their icon.
 

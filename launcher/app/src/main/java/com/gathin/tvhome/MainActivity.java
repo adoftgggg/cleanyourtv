@@ -1015,8 +1015,9 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                 return true;
             }
             int firstButton = btnInputs.getVisibility() == View.VISIBLE ? R.id.btnInputs : firstTopButton().getId();
-            int leftButton = rtlMenuBar ? R.id.btnSettings : firstButton;
-            int rightButton = rtlMenuBar ? firstButton : R.id.btnSettings;
+            int lastButton = findViewById(R.id.btnBoxSettings).getVisibility() == View.VISIBLE ? R.id.btnBoxSettings : R.id.btnSettings;
+            int leftButton = rtlMenuBar ? lastButton : firstButton;
+            int rightButton = rtlMenuBar ? firstButton : lastButton;
             if (keyCode == KeyEvent.KEYCODE_DPAD_LEFT) return v.getId() == leftButton;
             return keyCode == KeyEvent.KEYCODE_DPAD_RIGHT && v.getId() == rightButton;
         };
@@ -1025,7 +1026,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         btnVpn.setOnKeyListener(pillKeys);
         btnSettings.setOnKeyListener(pillKeys);
         // This fork: the TV's own settings get a gear of their own, and Launcher settings shrinks to a round icon
-        // beside it, still the last button on the right.
+        // before it.
         View btnBoxSettings = findViewById(R.id.btnBoxSettings);
         if (btnBoxSettings != null && launcherSettingsButton && !cfg.topMenu) {
             btnBoxSettings.setVisibility(View.VISIBLE);
