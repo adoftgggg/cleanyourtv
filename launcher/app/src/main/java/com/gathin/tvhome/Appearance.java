@@ -76,6 +76,16 @@ final class Appearance {
                 + 0.587 * ((background >> 8) & 0xFF) + 0.114 * (background & 0xFF) < 128;
     }
 
+    /** Home's season_scene when a photo is behind it, else "". */
+    static volatile String scenery = "";
+
+    /** Light for Home: as everywhere, but dark all day when that day's scene exists by night only (fireworks). */
+    static boolean homeLight(Context ctx) {
+        if (!light(ctx)) return false;
+        LocalDate today = LocalDate.now();
+        return scenery.isEmpty() || SeasonPictures.of(Season.scene(scenery, today, null, null), true, 0) != null;
+    }
+
     /** Light now: the light mode, or auto while the sun is up (as last time while the clock is not right yet). */
     static boolean light(Context ctx) {
         if (darkOnly) return false;
@@ -116,8 +126,8 @@ final class Appearance {
     }
 
     /** The configuration's UI mode set to night (dark) or not night (light). */
-    static void apply(Context ctx, Configuration c) {
-        int night = light(ctx) ? Configuration.UI_MODE_NIGHT_NO : Configuration.UI_MODE_NIGHT_YES;
+    static void apply(Configuration c, boolean light) {
+        int night = light ? Configuration.UI_MODE_NIGHT_NO : Configuration.UI_MODE_NIGHT_YES;
         c.uiMode = (c.uiMode & ~Configuration.UI_MODE_NIGHT_MASK) | night;
     }
 }

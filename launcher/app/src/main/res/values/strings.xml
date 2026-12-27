@@ -203,6 +203,14 @@
     <string name="greeting_christmas">Merry Christmas</string>
     <string name="greeting_new_years_eve">Happy New Year\'s Eve</string>
     <string name="greeting_new_year">Happy New Year</string>
+    <string name="greeting_epiphany">Happy Epiphany</string>
+    <string name="greeting_valentine">Happy Valentine\'s Day</string>
+    <string name="greeting_carnival">Happy Mardi Gras</string>
+    <string name="greeting_easter">Happy Easter</string>
+    <string name="greeting_may_day">Happy May Day</string>
+    <string name="greeting_mothers_day">Happy Mother\'s Day</string>
+    <string name="greeting_july_14">Happy Bastille Day</string>
+    <string name="greeting_halloween">Happy Halloween</string>
     <string name="date_format_year">EEEE  d MMMM yyyy</string>
     <string-array name="greetings_morning">
         <item>Good morning</item>

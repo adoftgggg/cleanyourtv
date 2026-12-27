@@ -522,6 +522,13 @@
          online. A theme can set "game_day". -->
     <string name="game_day" translatable="false"></string>
 
+    <!-- The photo behind Home, and what moves over it: "auto" follows the date (winter, spring, summer, autumn, and on
+         their days epiphany, hearts, carnival, easter, may-1, mothers-day, july-14, halloween, christmas, new-year; party
+         and hearts on the family's own days, celebrations.txt); one of those names keeps that scene; "" shows none, and the app's own light is back.
+         Each scene has a picture for the light appearance and one for the dark; fireworks are dark all day. It moves with animations on and reduced_motion off, and gives way to a wallpaper,
+         a theme's festival and cinematic_home. A theme can set "season_scene". The photos: launcher/seasons. -->
+    <string name="season_scene" translatable="false">auto</string>
+
     <!-- Night mode: from night_start_hour to night_end_hour (local time, 0 to 23) Home is dimmed by night_dim percent,
          so it does not light up a dark room. Launcher settings can switch it off on the TV. -->
     <bool name="night_mode">true</bool>

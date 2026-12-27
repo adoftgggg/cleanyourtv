@@ -197,6 +197,14 @@
     <string name="greeting_christmas">חג מולד שמח</string>
     <string name="greeting_new_years_eve">סילבסטר שמח</string>
     <string name="greeting_new_year">שנה אזרחית טובה</string>
+    <string name="greeting_epiphany">חג ההתגלות שמח</string>
+    <string name="greeting_valentine">חג אהבה שמח</string>
+    <string name="greeting_carnival">מרדי גרא שמח</string>
+    <string name="greeting_easter">חג פסחא שמח</string>
+    <string name="greeting_may_day">אחד במאי שמח</string>
+    <string name="greeting_mothers_day">יום האם שמח</string>
+    <string name="greeting_july_14">יום הבסטיליה שמח</string>
+    <string name="greeting_halloween">ליל כל הקדושים שמח</string>
     <string name="date_format_year">EEEE  d בMMMM yyyy</string>
     <string-array name="greetings_morning">
         <item>בוקר טוב</item>

@@ -25,6 +25,11 @@ final class LauncherLocale {
 
     /** base with the configured language (when locale is set) and the light or dark appearance (Appearance). */
     static Context wrap(Context base) {
+        return wrap(base, false);
+    }
+
+    /** @param home for Home itself, whose season's photo may ask for the dark appearance (Appearance.homeLight) */
+    static Context wrap(Context base, boolean home) {
         Config config = Config.load(base);
         Locale locale = parse(config.locale);
         Appearance.darkOnly = Appearance.madeForDark(config.backgroundColor, config.cinematicHome);
@@ -34,7 +39,8 @@ final class LauncherLocale {
             Locale.setDefault(locale);
             c.setLocale(locale);
         }
-        Appearance.apply(base, c);
+        if (home) Appearance.scenery = config.hasScenery() ? config.seasonScene : "";
+        Appearance.apply(c, home ? Appearance.homeLight(base) : Appearance.light(base));
         return base.createConfigurationContext(c);
     }
 }

@@ -96,7 +96,7 @@ import java.util.Set;
 public class MainActivity extends Activity implements AppAdapter.TileListener {
     @Override
     protected void attachBaseContext(android.content.Context base) {
-        super.attachBaseContext(LauncherLocale.wrap(base));   // locale
+        super.attachBaseContext(LauncherLocale.wrap(base, true));   // locale
     }
 
 
@@ -474,6 +474,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             updateClockVisibility();
             clockRefresh.start();   // the wall clock was set: line the redraw up with the new minute
             clockArrived();
+            if (resumed) updateSeason();
             if (homeWeather != null) homeWeather.retryNow();
             if (autoUpdate != null) autoUpdate.retryNow();
         }
@@ -485,13 +486,14 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         public void run() {
             // Auto appearance: the sun rose or set while Home is on screen. A veil of the new background fades in
             // over Home, which rebuilds under it, and the new Home fades in from under it (revealAfterAppearanceChange).
-            if (Appearance.light(MainActivity.this) != lightAppearance) {
+            if (Appearance.homeLight(MainActivity.this) != lightAppearance) {
                 veilThenRecreate();
                 return;
             }
-            Appearance.clockSeen(MainActivity.this, lightAppearance);
+            Appearance.clockSeen(MainActivity.this, Appearance.light(MainActivity.this));
             updateGreeting();
             updatePanel();
+            updateSeason();
             // The pill follows the network callbacks and each return to Home; only the festive light follows the
             // signal level, so only it needs this minute's binder calls (about 7 ms on the UI thread).
             if (festive) updateWifiLabel();
@@ -578,10 +580,15 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         // The glow is one bitmap, so its alpha can be applied while drawing it. Otherwise every frame of
         // a fade renders it into a full-screen offscreen buffer first.
         ambient.forceHasOverlappingRendering(false);
-        ambientGlow = cfg.ambientGlow;
+        ambientGlow = cfg.ambientGlow && !cfg.hasScenery();   // a photo takes the place of the app's light
         glowSnap = cfg.glowSnap;
         appGlow = cfg.appGlow;
         if (!ambientGlow) ambient.setVisibility(View.GONE);
+        seasonSetting = cfg.hasScenery() ? cfg.seasonScene : Season.NONE;
+        if (cfg.hasScenery()) {   // beside a photo the buttons at rest are nearly solid, so they read on any picture
+            ViewGroup buttons = findViewById(R.id.topButtons);
+            for (int i = 0; i < buttons.getChildCount(); i++) buttons.getChildAt(i).setBackgroundResource(R.drawable.pill_bg_scenery);
+        }
         heroName = findViewById(R.id.heroName);
         hero = findViewById(R.id.hero);
         // The hero is now a group (name, and the cinematic lines): without this every fade of the default
@@ -1274,12 +1281,12 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             return;
         }
         // Auto appearance: the sun rose or set while Home was in the background (or Launcher settings changed it).
-        if (Appearance.light(this) != lightAppearance) {
+        if (Appearance.homeLight(this) != lightAppearance) {
             pendingVeilColor = otherAppearanceBackground();
             recreate();
             return;
         }
-        Appearance.clockSeen(this, lightAppearance);
+        Appearance.clockSeen(this, Appearance.light(this));
         // "Ann & Bob" one time, "Bob & Ann" another: drawn on each return to Home.
         namesSwapped = nameOrder.nextBoolean();
         greetingDraw = nameOrder.nextInt(Integer.MAX_VALUE);   // which "Bonjour" this time (Greetings)
@@ -1313,6 +1320,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         }
         if (openLiveTvAfterBoot()) return;
         updateGreeting();
+        updateSeason();
         updatePanel();
         // Back from an app opened from its tile, focus is still on that tile, so the cinematic "Last opened" line kept
         // the time from before this launch ("2 days ago" right after opening it). Refresh it.
@@ -1415,7 +1423,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     private void clockArrived() {
         if (clockCover != null) {
             if (Appearance.clockTrusted(this)) endCover();
-        } else if (started && Appearance.light(this) != lightAppearance) {
+        } else if (started && Appearance.homeLight(this) != lightAppearance) {
             veilThenRecreate();
         }
     }
@@ -1426,13 +1434,13 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         if (cover == null || isFinishing() || isDestroyed()) return;
         clockCover = null;
         coverDone = true;
-        if (Appearance.light(this) != lightAppearance) {
+        if (Appearance.homeLight(this) != lightAppearance) {
             // The other appearance: rebuilt under the cover's own colour, so only the right one is ever seen.
             pendingVeilColor = COVER_COLOR;
             recreate();
             return;
         }
-        Appearance.clockSeen(this, lightAppearance);
+        Appearance.clockSeen(this, Appearance.light(this));
         cover.animate().alpha(0f).setDuration(VEIL_MS)
                 .withEndAction(() -> ((ViewGroup) getWindow().getDecorView()).removeView(cover)).start();
     }
@@ -1693,6 +1701,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         if (gameDay != null) gameDay.stop();
         if (homeWeather != null) homeWeather.stop();
         if (autoUpdate != null) autoUpdate.onHomeHidden();
+        if (season != null) season.rest();
         handler.removeCallbacks(turnTick);
         if (lamp != null) lamp.stop();
         cancelPendingFocusScroll();
@@ -1738,6 +1747,10 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         grid.setAdapter(null);
         grid.getRecycledViewPool().clear();
         heroArtCache.clear();
+        if (season != null) season.leave();   // back with the next resume
+        season = null;
+        seasonShown = null;
+        SeasonView.forget();
         tileLight.clear();
         heroArtKey = null;
         wallpaperPlayer.releaseForMemoryPressure();
@@ -2878,6 +2891,27 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     private static final long DRIFT_STEP_MS = 96, DRIFT_SLEEP_MS = 10 * 60_000L;
     private long driftedAt, touchedAt;
 
+    /** The photo behind Home and what moves over it (SeasonView); the date and the family's days choose it. */
+    private String seasonSetting = Season.NONE;
+    private SeasonPictures seasonShown;
+    private SeasonView season;
+
+    /** Today's scene, put up or changed when Home comes to the front, when the right date arrives, and at midnight. */
+    private void updateSeason() {
+        if (seasonSetting.isEmpty() || !Appearance.clockTrusted(this)) return;
+        LocalDate today = LocalDate.now();
+        String scene = Season.scene(seasonSetting, today, Celebrations.yearly(celebrations, today), Celebrations.monthly(celebrations, today));
+        SeasonPictures picture = SeasonPictures.of(scene, lightAppearance, today.toEpochDay());
+        if (picture == null) picture = SeasonPictures.of(Season.season(today), lightAppearance, today.toEpochDay());
+        if (picture != seasonShown) {
+            if (season != null) season.leave();
+            season = picture == null ? null : SeasonView.add((android.widget.FrameLayout) root, ambient, picture,
+                    getResources().getBoolean(R.bool.rtl_menu_bar));
+            seasonShown = picture;
+        }
+        if (season != null && resumed && animations && !reducedMotion) season.wake();
+    }
+
     /** The light behind Home is alive while Home is on screen, and falls asleep when nobody has pressed anything for a while. */
     private final Runnable drift = new Runnable() {
         @Override
@@ -2905,6 +2939,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         boolean asleep = now - touchedAt > DRIFT_SLEEP_MS;
         touchedAt = now;
         if (asleep) startDrift();
+        if (season != null && resumed && animations && !reducedMotion) season.wake();
     }
 
     private void hideHero() {
@@ -3559,7 +3594,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         // to Christmas and New Year.
         LocalDate today = LocalDate.now();
         String celebration = Celebrations.yearly(celebrations, today);
-        if (celebration == null && festiveGreeting.isEmpty() && Greetings.special(today, hour) == Greetings.NONE) {
+        if (celebration == null && festiveGreeting.isEmpty() && Greetings.special(today, hour) == Greetings.NONE
+                && Greetings.event(today) == 0) {
             celebration = Celebrations.monthly(celebrations, today);
         }
         if (celebration != null) {
@@ -3571,7 +3607,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                     : liftTowardsWhite(festival.accentColor(), 0.25f));
         } else {
             String word = Greetings.word(getResources(), lang, res, today, hour, greetingDraw);
-            greeting.setText(greetingName.isEmpty() ? word
+            // Mother's Day is wished to mothers, not to the house.
+            greeting.setText(greetingName.isEmpty() || Greetings.event(today) == R.string.greeting_mothers_day ? word
                     : getString(R.string.greeting_with_name, word,
                             GreetingNames.shown(GreetingNames.order(greetingName, namesSwapped), lang)));
             greeting.setTextColor(greetingColor);

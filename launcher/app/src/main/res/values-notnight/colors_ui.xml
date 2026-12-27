@@ -17,6 +17,8 @@
     <color name="pill_fill_top">#F2FFFFFF</color>
     <color name="pill_fill_bottom">#D9FFFFFF</color>
     <color name="pill_stroke">#14121821</color>
+    <color name="pill_scenery">#FAFFFFFF</color>
+    <color name="pill_scenery_stroke">#1F121821</color>
     <color name="pill_focus">#FF121821</color>
     <color name="pill_text_focus">#FFFFFFFF</color>
     <color name="pill_text">#FF121821</color>

@@ -126,6 +126,13 @@ rows under the dock, no band around the dock (`dock_band`), animations on and ad
 older version saved on the TV for those are dropped at start (`FixedLayout`). A theme's `config.json` can
 still set them.
 
+**The seasons.** Beside the clock Home shows the season, or the day's event: a lit Christmas tree under falling snow, a carved
+pumpkin, coloured eggs, the Eiffel Tower under fireworks (`season_scene` in [`themes/README.md`](../themes/README.md) lists them
+all). Each is a photo, cut out or melted into the background, that never moves; over it snow, leaves or petals fall and its own
+bulbs twinkle, some thirty steps a second, until nobody has touched the remote for ten minutes. The scene changes by itself at
+midnight, and between its day and night pictures with the appearance. The greeting names the day too. The photos,
+their licences and the script that prepares them are in [`launcher/seasons`](../launcher/seasons/CREDITS.md).
+
 **The clock.** Between the top buttons and the dock, the time in large figures, with the greeting over it and the
 weather and the date under it. The focused tile alone says which app it is: no name and no second picture repeat it.
 With Hebrew, `cinematic_home`, `top_menu`, `single_row`, `show_stats`, `game_day`, a race calendar, a Shamsi or lunar date,

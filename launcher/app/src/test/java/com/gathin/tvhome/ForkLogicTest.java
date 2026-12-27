@@ -5,6 +5,7 @@ import org.junit.Test;
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
@@ -147,6 +148,39 @@ public class ForkLogicTest {
         assertEquals("3.6.3", AutoUpdate.newer(39, "v3.6.3", 38));
         assertEquals("", AutoUpdate.newer(38, "v3.6.2", 38));   // just installed
         assertEquals("", AutoUpdate.newer(0, "", 38));          // never checked
+    }
+
+    @Test public void theSceneFollowsTheDate() {
+        String[][] days = {{"2027-01-01", "new-year"}, {"2027-01-05", "christmas"}, {"2027-01-06", "epiphany"}, {"2027-02-09", "carnival"}, {"2027-05-01", "may-1"}, {"2027-05-30", "mothers-day"}, {"2026-05-31", "mothers-day"}, {"2023-06-04", "mothers-day"}, {"2023-05-28", "spring"}, {"2027-01-07", "winter"}, {"2027-02-14", "hearts"},
+                {"2027-03-26", "easter"}, {"2027-03-29", "easter"}, {"2027-03-30", "spring"}, {"2027-06-21", "summer"},
+                {"2027-07-14", "july-14"}, {"2027-09-22", "autumn"}, {"2027-10-18", "halloween"}, {"2027-11-01", "halloween"},
+                {"2027-11-02", "autumn"}, {"2026-12-27", "christmas"}, {"2026-12-31", "new-year"}};
+        for (String[] d : days) assertEquals(d[0], d[1], Season.scene("auto", java.time.LocalDate.parse(d[0]), null, null));
+        assertEquals(java.time.LocalDate.of(2027, 3, 28), Season.easter(2027));
+        assertEquals(java.time.LocalDate.of(2024, 3, 31), Season.easter(2024));
+    }
+
+    @Test public void everySceneHasItsPicturesByNightAndNearlyAllByDay() {
+        for (int d = 0; d < 366; d++) {
+            java.time.LocalDate day = java.time.LocalDate.of(2027, 1, 1).plusDays(d);
+            String scene = Season.scene("auto", day, null, null);
+            assertNotNull(day + " " + scene, SeasonPictures.of(scene, false, day.toEpochDay()));
+            boolean fireworks = scene.equals("new-year") || scene.equals("july-14");
+            assertEquals(day + " " + scene, fireworks, SeasonPictures.of(scene, true, day.toEpochDay()) == null);
+        }
+        assertNotNull(SeasonPictures.of("party", true, 0));
+        assertNotNull(SeasonPictures.of("party", false, 0));
+    }
+
+    @Test public void theFamilysDaysHaveTheirScene() {
+        java.time.LocalDate day = java.time.LocalDate.of(2027, 3, 14), christmas = java.time.LocalDate.of(2027, 12, 12);
+        assertEquals("party", Season.scene("auto", day, "Joyeux anniversaire Ann", null));
+        assertEquals("hearts", Season.scene("auto", day, "Joyeux anniversaire de mariage, Ann & Bob", null));
+        assertEquals("hearts", Season.scene("auto", day, null, "Joyeux mois-anniversaire"));
+        assertEquals("christmas", Season.scene("auto", christmas, null, "Joyeux mois-anniversaire"));
+        assertEquals("halloween", Season.scene("halloween", day, null, null));
+        assertEquals("", Season.scene("", day, null, null));
+        assertEquals("", Season.scene("circus", day, null, null));
     }
 
     @Test public void hexIsLowerCaseTwoDigitsPerByte() {

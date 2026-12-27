@@ -1,9 +1,12 @@
 package com.gathin.tvhome;
 
+import android.accessibilityservice.AccessibilityService;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ResolveInfo;
+import android.os.Handler;
+import android.os.Looper;
 
 /**
  * An update replaces the launcher's process, and Home with it: when the installer then closes, Android resumes the
@@ -22,7 +25,18 @@ public final class HomeAfterUpdate extends BroadcastReceiver {
         try {
             context.startActivity(home.setPackage(context.getPackageName()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
         } catch (RuntimeException ignored) {
-            // Refused from the background on this firmware: the next Home key brings it back as before.
+            // Refused from the background on this firmware: see below.
         }
+        // Android 10 and later often drops that start without a word, the launcher having no window any more. The remote's
+        // helper may press Home instead; it is bound again a moment after the update.
+        Handler main = new Handler(Looper.getMainLooper());
+        main.postDelayed(HomeAfterUpdate::pressHome, 1_500);
+        main.postDelayed(HomeAfterUpdate::pressHome, 4_500);
+    }
+
+    private static void pressHome() {
+        if (MainActivity.inFront) return;
+        AccessibilityService helper = InputKeyService.running != null ? InputKeyService.running : HomeKeyService.running;
+        if (helper != null) helper.performGlobalAction(AccessibilityService.GLOBAL_ACTION_HOME);
     }
 }
