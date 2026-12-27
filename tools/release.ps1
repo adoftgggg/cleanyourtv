@@ -146,16 +146,13 @@ $current = [int]$Matches[1]
 if ($VersionCode -le $current) { Fail "versionCode $VersionCode is not above the current ${current}: the box would refuse it" }
 Ok "clean, in step with origin, $Tag is free, versionCode $current -> $VersionCode"
 
-Step "Version commit"
+# Built and checked before anything is committed: a failure leaves develop, and the version number, as they were.
+Step "Version $Version in build.gradle"
+$before = $gradleText
 $gradleText = $gradleText -replace 'versionCode \d+', "versionCode $VersionCode" -replace "versionName '[^']*'", "versionName '$Version'"
 [IO.File]::WriteAllText($Gradle, $gradleText)
-$author = (Invoke-Git log -1 --format='%an|%ae') | Select-Object -First 1
-$name, $mail = $author -split '\|', 2
-Invoke-Git -c "user.name=$name" -c "user.email=$mail" commit -q launcher/app/build.gradle -m "Launcher: $Version (versionCode $VersionCode)" | Out-Null
-Invoke-Git push origin develop | Out-Null
-$sha = (Invoke-Git rev-parse HEAD) | Select-Object -First 1
-Ok "committed and pushed $sha"
-
+$built = $false
+try {
 Step "Build (tests, lint, release APK)"
 Push-Location (Join-Path $Root 'launcher')
 try {
@@ -168,11 +165,25 @@ Copy-Item (Join-Path $Root 'launcher\app\build\outputs\apk\release\app-release.a
 $hash = (Get-FileHash -Algorithm SHA256 (Join-Path $OutDir 'app-release.apk')).Hash.ToLower()
 [IO.File]::WriteAllText((Join-Path $OutDir 'app-release.apk.sha256'), "$hash  app-release.apk`r`n")
 Test-ReleaseFiles $OutDir $VersionCode $Version | Out-Null
+$built = $true
+} finally {
+    if (-not $built) { [IO.File]::WriteAllText($Gradle, $before) }
+}
+
+Step "Version commit"
+$author = (Invoke-Git log -1 --format='%an|%ae') | Select-Object -First 1
+$name, $mail = $author -split '\|', 2
+Invoke-Git -c "user.name=$name" -c "user.email=$mail" commit -q launcher/app/build.gradle -m "Launcher: $Version (versionCode $VersionCode)" | Out-Null
+Invoke-Git push origin develop | Out-Null
+$sha = (Invoke-Git rev-parse HEAD) | Select-Object -First 1
+Ok "committed and pushed $sha"
 
 Step "Draft Release $Tag"
 $body = "versionCode: $VersionCode`n`n$Notes`n`nSHA-256 : $hash"
+$notesFile = Join-Path $OutDir 'notes.md'   # a file: quotes in the notes would break a command line
+[IO.File]::WriteAllText($notesFile, $body)
 gh release create $Tag (Join-Path $OutDir 'app-release.apk') (Join-Path $OutDir 'app-release.apk.sha256') `
-    --repo $Repo --target develop --draft --title $Tag --notes $body
+    --repo $Repo --target develop --draft --title $Tag --notes-file $notesFile
 if ($LASTEXITCODE -ne 0) { Fail "gh release create failed" }
 $check = Join-Path $env:TEMP "cleanyourtv-draft-$Version"
 if (Test-Path $check) { Remove-Item -Recurse -Force $check -ErrorAction Stop }
