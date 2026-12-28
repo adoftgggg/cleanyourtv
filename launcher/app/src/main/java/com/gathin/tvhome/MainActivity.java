@@ -251,6 +251,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     // How far the grid has scrolled the glass. springY works without it, in grid content space, so a
     // scroll moves the glass in lockstep with its tile instead of becoming a moving spring target.
     private float glassScrollShift;
+    private RowGlide rowGlide;
     /** The same for springX, when single_row scrolls the grid sideways. */
     private float glassScrollShiftX;
     private int glassCardW;   // width of the tile the glass was last fitted to
@@ -733,6 +734,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                     return true;
                 }
                 if (dockRow && getPosition(child) < COLUMNS) return false;
+                // This fork: every row takes the dock's place in turn, and onTileFocused brings it there.
+                if (dockRow && !reordering && adapter != null && getPosition(child) < adapter.appCount()) return false;
                 int top = child.getTop() + rect.top;
                 int bottom = top + rect.height();
                 // A row already fully on screen stays put, even inside the bottom padding (the last row
@@ -745,10 +748,18 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                 else dy = Math.min(top, bottom - limitBottom);
                 if (dy == 0) return false;
                 if (immediate || reducedMotion || !animations) parent.scrollBy(0, dy);
-                else parent.smoothScrollBy(0, dy);
+                else rowGlide.by(dy);
                 return true;
             }
+
+            /** Keeps the rows next to those on screen laid out: a quick press finds its row ready, and none is built while they move. */
+            @Override
+            protected void calculateExtraLayoutSpace(@NonNull RecyclerView.State state, @NonNull int[] extra) {
+                if (singleRow || !dockRow) super.calculateExtraLayoutSpace(state, extra);
+                else extra[0] = extra[1] = getHeight() / 2;
+            }
         });
+        rowGlide = new RowGlide(grid);
         ((GridLayoutManager) grid.getLayoutManager()).setSpanSizeLookup(new GridLayoutManager.SpanSizeLookup() {
             @Override public int getSpanSize(int position) { return !singleRow && adapter != null && adapter.isLibraryAt(position) ? COLUMNS : 1; }
         });
@@ -853,7 +864,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         grid.addOnScrollListener(new RecyclerView.OnScrollListener() {
             @Override
             public void onScrolled(@NonNull RecyclerView rv, int dx, int dy) {
-                if (dy != 0) dimOthers();   // with the rows' fade
+                if (dy != 0) fadeRows();
                 if (!glassShown) return;
                 glassTargetY -= dy;
                 glassScrollShift -= dy;
@@ -1220,6 +1231,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         if (intent == null || !intent.hasCategory(Intent.CATEGORY_HOME)) return;
         leftFrom = null;   // Home was pressed: to the first tile
         if (gameDay != null && !stopped) gameDay.read();
+        rowGlide.stop();
         grid.scrollToPosition(0);
         lastFocused = 0;
         lastFocusedKey = adapter.getItemCount() > 0 ? adapter.keyAt(0) : null;
@@ -2085,6 +2097,14 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         }
     }
 
+    /** The rows melt away as they rise out of the dock's place: all that changes from one step of a scroll to the next. */
+    private void fadeRows() {
+        for (int i = grid.getChildCount() - 1; i >= 0; i--) {
+            View item = grid.getChildAt(i);
+            item.setAlpha(tileAlpha(grid.getChildAdapterPosition(item)) * rowAlpha(item));
+        }
+    }
+
     /** How dark the veil over the other tiles is while one has the focus, on a light Home and on a dark one. */
     private static final float VEIL_LIGHT = 0.14f, VEIL_DARK = 0.34f;
 
@@ -2123,8 +2143,9 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         return alpha;
     }
 
-    /** While reordering, all the rows are on screen and take the large clock's room. */
+    /** While reordering, all the rows are on screen and take the room of the large clock and of the season's scene. */
     private void clockAside(boolean away) {
+        if (season != null) season.aside(away, animations && !reducedMotion && inFront);
         if (!clockHero) return;
         clockBlock.animate().cancel();
         if (animations && !reducedMotion && inFront) clockBlock.animate().alpha(away ? 0f : 1f).setDuration(180).start();
@@ -2213,6 +2234,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                 : singleRow ? lm.getDecoratedLeft(firstView) - grid.getPaddingLeft()
                 : lm.getDecoratedTop(firstView) - grid.getPaddingTop();
         change.run();
+        rowGlide.stop();
         if (firstView != null) lm.scrollToPositionWithOffset(first, offset);
     }
 
@@ -2391,7 +2413,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             boolean scroll = !singleRow && Math.abs(dy) > (int) (8 * density);
             if (scroll) {
                 if (!animations || reducedMotion) grid.scrollBy(0, dy);
-                else grid.smoothScrollBy(0, dy);
+                else rowGlide.by(dy);
             }
             showHero(position, scroll ? r.top - dy : r.top);
             if (rowsInTurn) showRowDots(position, (scroll ? r.top - dy : r.top) + r.height() / 2f);
@@ -3459,6 +3481,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             }
         };
         grid.addOnScrollListener(pendingFocusScroll);
+        rowGlide.stop();
         grid.smoothScrollToPosition(position);
     }
 
@@ -3509,6 +3532,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             }
         };
         grid.addOnScrollListener(pendingFocusScroll);
+        rowGlide.stop();
         grid.smoothScrollToPosition(pos);
     }
 

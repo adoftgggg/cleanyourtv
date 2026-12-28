@@ -133,6 +133,19 @@ final class SeasonView extends View {
         }
     }
 
+    /** While the tiles are reordered they stand all over the screen, dimmed: nothing may show through them. */
+    void aside(boolean away, boolean fade) {
+        for (View v : new View[]{photo, this}) {
+            v.animate().cancel();
+            if (!away) v.setVisibility(VISIBLE);
+            if (fade) v.animate().alpha(away ? 0f : 1f).setDuration(180).withEndAction(away ? () -> v.setVisibility(INVISIBLE) : null).start();
+            else {
+                v.setAlpha(away ? 0f : 1f);
+                if (away) v.setVisibility(INVISIBLE);
+            }
+        }
+    }
+
     /** Another app needs the memory. */
     static synchronized void forget() {
         made = madeStrip = madeWings = madeFire = null;
