@@ -160,13 +160,12 @@ public class ForkLogicTest {
         assertEquals(java.time.LocalDate.of(2024, 3, 31), Season.easter(2024));
     }
 
-    @Test public void everySceneHasItsPicturesByNightAndNearlyAllByDay() {
+    @Test public void everySceneHasItsPicturesByNightAndByDay() {
         for (int d = 0; d < 366; d++) {
             java.time.LocalDate day = java.time.LocalDate.of(2027, 1, 1).plusDays(d);
             String scene = Season.scene("auto", day, null, null);
             assertNotNull(day + " " + scene, SeasonPictures.of(scene, false, day.toEpochDay()));
-            boolean fireworks = scene.equals("new-year") || scene.equals("july-14");
-            assertEquals(day + " " + scene, fireworks, SeasonPictures.of(scene, true, day.toEpochDay()) == null);
+            assertNotNull(day + " " + scene, SeasonPictures.of(scene, true, day.toEpochDay()));
         }
         assertNotNull(SeasonPictures.of("party", true, 0));
         assertNotNull(SeasonPictures.of("party", false, 0));
