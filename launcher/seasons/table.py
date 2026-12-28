@@ -28,24 +28,28 @@ def confetti(ms,n,X=(-1.5,.9),Y=(-.32,.42),r=.0045,seed=3,clear=(),shape='disc')
     P=np.stack([g.uniform(*X,n),g.uniform(*Y,n),np.full(n,.0008)],1); k=np.ones(n,bool)
     for x,y,q in clear: k&=np.hypot(P[:,0]-x,P[:,1]-y)>q
     P=P[k]; n=len(P); flip=g.random(n)<.12; R=np.stack([np.where(flip,g.uniform(.3,1.2,n),g.normal(0,.05,n)),g.normal(0,.05,n),g.uniform(0,6.3,n)],1); P[flip,2]+=r*.6; return scatter(src,P,R,g.uniform(.8,1.25,n),name='confetti',seed=seed)
-def new_year(night):
-    lights(night); top(seamless(night,dark='#171c33')); backdrop(night)
-    if not night:      # grey cards out of frame: they draw the outline of the glass on white
-        k=bpy.data.materials.new('card'); k.use_nodes=True; n,l=k.node_tree.nodes,k.node_tree.links; n.clear(); e,o=n.new('ShaderNodeEmission'),n.new('ShaderNodeOutputMaterial'); e.inputs[0].default_value=rgb('#59647a'); l.new(e.outputs[0],o.inputs[0])
-        for V in ([(-.62,1.38,-.3),(-6,1.38,-.3),(-6,1.38,3),(-.62,1.38,3)],[(.50,1.38,-.3),(6,1.38,-.3),(6,1.38,3),(.50,1.38,3)]): q=mesh('edge',V,[(0,1,2,3)],k); q.visible_camera=q.visible_diffuse=q.visible_shadow=q.visible_glossy=False
+def glassware(night):
+    """What clear glass needs to be seen: Home's colour behind it and, by day, grey cards out of frame that draw its outline on white."""
+    backdrop(night)
+    if night: return
+    k=bpy.data.materials.new('card'); k.use_nodes=True; n,l=k.node_tree.nodes,k.node_tree.links; n.clear(); e,o=n.new('ShaderNodeEmission'),n.new('ShaderNodeOutputMaterial'); e.inputs[0].default_value=rgb('#59647a'); l.new(e.outputs[0],o.inputs[0])
+    for V in ([(-.62,1.38,-.3),(-6,1.38,-.3),(-6,1.38,3),(-.62,1.38,3)],[(.50,1.38,-.3),(6,1.38,-.3),(6,1.38,3),(.50,1.38,3)]): q=mesh('edge',V,[(0,1,2,3)],k); q.visible_camera=q.visible_diffuse=q.visible_shadow=q.visible_glossy=False
+def flutes(places,color):
+    """Champagne flutes, filled, with their threads of bubbles."""
     gl=mat('glass',(1,1,1,1),.0,trans=1.,ior=1.5); O=[]
     out=[(0,.0052),(.0065,.0048),(.014,.0030),(.022,.0014),(.0285,.0002),(.0302,0),(.0312,.0008),(.0305,.0019),(.022,.0030),(.014,.0047),(.0056,.0088),(.0036,.019),(.0033,.045),(.0034,.075),(.0050,.086),(.0115,.098),(.0190,.118),(.0238,.145),(.0250,.172),(.0240,.200),(.0222,.222),(.0216,.2262),(.0211,.2272),(.0207,.2262)]
     inn=[(.0214,.221),(.0231,.200),(.0241,.172),(.0229,.145),(.0181,.119),(.0106,.100),(.0046,.0905),(.0,.0885)]
-    wine=mat('champagne',rgb('#f2c765'),.0,trans=1.,ior=1.34)
-    lw=[(0,.0888),(.0044,.0906),(.0104,.1002),(.0179,.1192),(.0227,.1452),(.0239,.172),(.0234,.187),(.0236,.1882),(.0228,.1876),(0,.1874)]
-    air=mat('bubble',(1,1,1,1),0,trans=1.,ior=.75)
-    for k,(x,y,rz) in enumerate(((-.115,-.035,0),(-.030,-.095,1))):
+    wine=mat('champagne',rgb(color),.0,trans=1.,ior=1.34); lw=[(0,.0888),(.0044,.0906),(.0104,.1002),(.0179,.1192),(.0227,.1452),(.0239,.172),(.0234,.187),(.0236,.1882),(.0228,.1876),(0,.1874)]; air=mat('bubble',(1,1,1,1),0,trans=1.,ior=.75)
+    for k,(x,y,rz) in enumerate(places):
         o=lathe('flute',out+inn,gl,160,2); weld(o); w=lathe('wine',lw,wine,128,1); weld(w); w.parent=o; g=np.random.default_rng(5+k); B=[]
         for c in range(9):
             a,q=g.uniform(0,6.3),g.uniform(0,.013)
             for z in np.arange(.098,.187,.0042): z=z+g.uniform(0,.003); rr=np.interp(z,[.09,.1,.12,.145,.172,.19],[.002,.008,.016,.021,.022,.021]); B.append((min(q,rr)*np.cos(a)+g.normal(0,.0005),min(q,rr)*np.sin(a)+g.normal(0,.0005),z))
         for _ in range(60): a=g.uniform(0,6.3); q=.0222-abs(g.normal(0,.0016)); B.append((q*np.cos(a),q*np.sin(a),.1876))
-        s=scatter([ball('bb',.00055,air,seg=12)],B,S=g.uniform(.6,1.7,len(B)),name=f'bub{k}'); s.parent=o; o.visible_shadow=w.visible_shadow=s.visible_shadow=False; o.location=(x,y,.0012); o.rotation_euler[2]=rz; O.append(o)
+        t=scatter([ball('bb',.00055,air,seg=12)],B,S=g.uniform(.6,1.7,len(B)),name=f'bub{k}'); t.parent=o; o.visible_shadow=w.visible_shadow=t.visible_shadow=False; o.location=(x,y,.0012); o.rotation_euler[2]=rz; O.append(o)
+    return O
+def new_year(night):
+    lights(night); top(seamless(night,dark='#171c33')); glassware(night); O=flutes(((-.115,-.035,0),(-.030,-.095,1)),'#f2c765')
     gold=mat('bucket',rgb('#e7c27a') if night else rgb('#e3bd78'),.16,1.); bump(gold,noise(gold,95,2,.5),.10,.0012)
     bk=lathe('bucket',[(0,.002),(.058,.002),(.0625,.004),(.0645,.010),(.0700,.060),(.0765,.120),(.0815,.160),(.0835,.1655),(.0865,.1672),(.0880,.1700),(.0868,.1728),(.0835,.1735),(.0805,.1712),(.0785,.160),(.0735,.120),(.0670,.060),(.0600,.012),(0,.010)],gold,200,2); bx,by=.105,.02; bk.location=(bx,by,0); O.append(bk)
     for s_ in (-1,1):
@@ -136,6 +140,24 @@ def petals(srcm,n,X,Y,seed=4,L=.02,clear=()):
     P=np.stack([g.uniform(*X,n),g.uniform(*Y,n),np.full(n,.0006)],1); k=np.ones(n,bool)
     for x,y,q in clear: k&=np.hypot(P[:,0]-x,P[:,1]-y)>q
     P=P[k]; n=len(P); scatter(S,P,np.stack([g.normal(0,.22,n),g.normal(0,.22,n),g.uniform(0,6.3,n)],1),g.uniform(.8,1.3,n),name='petals')
+def pillar(x,y,r,h,color,k,seed=0):
+    """A thick church candle that has burnt for a while: a hollowed top, a run of wax, a gilt saucer."""
+    m=mat('pillar'+color,rgb(color),.38,sss=.55,sssr=(1,.45,.25),scale=.012,coat=.15,coatr=.3); bump(m,noise(m,60,4),.10,.001); t=np.linspace(0,2*np.pi,96,endpoint=False)[None]; z=np.linspace(0,1,40)[:,None]; dr=np.clip(np.sin(t*3+seed)+.6*np.sin(t*5+2*seed),0,2)/1.6; rr=r*(1+.055*dr*np.clip((z-(.80-.45*dr))/.08,0,1)*np.clip((1.02-z)/.04,0,1)); rim=1+.030*np.sin(t*2+seed)+.018*np.sin(t*5+seed)
+    X=np.concatenate([rr*np.cos(t),.90*r*np.cos(t),.80*r*np.cos(t),.35*r*np.cos(t),0*t]); Y=np.concatenate([rr*np.sin(t),.90*r*np.sin(t),.80*r*np.sin(t),.35*r*np.sin(t),0*t]); Z=np.concatenate([.004+h*z*(1+(rim-1)*z**6),.004+h*(rim+.004)+0*t,.004+h-.0050+0*t,.004+h-.0078+0*t,.004+h-.0080+0*t]); o=sheet('pillar',X,Y,Z,m,1,True); o.location=(x,y,0)
+    go=mat('saucer',rgb('#e2b04a'),.2,1.); s=lathe('saucer',[(0,.0012),(r*1.20,.0012),(r*1.42,.0030),(r*1.50,.0062),(r*1.53,.0066),(r*1.50,.0052),(r*1.40,.0020),(r*1.20,0),(0,0)],go,120,1); s.location=(x,y,0); zt=h-.004; tube('wick',[(x,y,zt),(x+.0004,y,zt+.007),(x+.0016,y,zt+.0115)],.00055,mat('wk',rgb('#1c1410'),.9)); flame((x+.0012,y,zt+.0085),.026); lamp('POINT',(x,y,zt+.026),(0,0,0),k,(1,.56,.22),.006); return o
+def heartbox(night):
+    """The confectioner's box, in quilted red satin with a gilt edge, leaning on the bouquet."""
+    t=np.linspace(0,2*np.pi,280,endpoint=False); hx=16*np.sin(t)**3/16; hy=(13*np.cos(t)-5*np.cos(2*t)-2*np.cos(3*t)-np.cos(4*t)+2.2)/16; R=.047; e=link(bpy.data.objects.new('box',None)); q=np.linspace(0,1,70)[:,None]; r=np.sin(q*np.pi/2)**.8; X,Y=R*r*hx,R*r*hy; pu=np.clip(1-r**5,0,1)**.55; a=(X+Y)/.0115; b=(X-Y)/.0115; quilt=(np.abs(np.sin(a*np.pi/2)*np.sin(b*np.pi/2)))**.35; Z=.016+.0085*pu*(.62+.38*quilt)
+    sa=satin('quilt','#a30b22'); go=mat('gilt',rgb('#e8b84a'),.18,1.); O=[sheet('lid',X,Y,Z,sa,1,True)]; w=np.linspace(0,1,8)[:,None]; O.append(sheet('side',R*hx*(1+0*w),R*hy*(1+0*w),.016*w+0*hx,sa,0,True)); O.append(sheet('back',R*hx*w,R*hy*w,0*w+0*hx,sa,0,True))
+    for z in (.0012,.0160): O.append(tube('edge',[(R*1.01*x_,R*1.01*y_,z) for x_,y_ in zip(hx[::4],hy[::4])],.0011,go,True))
+    P=[(R*u*0+x_*1.,y_) for x_,y_,u in ()]; pts=[]
+    for i in range(-9,10):
+        for j in range(-9,10):
+            x_=(i+j)*.0115; y_=(i-j)*.0115; rr=math.hypot(x_,y_); th=math.atan2(x_,y_); k=int(np.argmin(np.abs(np.angle(np.exp(1j*(np.arctan2(hx,hy)-th)))))); lim=R*math.hypot(hx[k],hy[k])
+            if rr<lim*.86: pts.append((x_,y_,.016+.0085*.62+.0004))
+    st=scatter([ball('stud',.0010,go,seg=16)],pts,name='studs') if pts else None; bw,_=bow(satin('gb','#e6b85a'),.015,.0085,.020,2,front=True); bw.location=(0,.013,.0285); bw.rotation_euler=(math.pi/2*-1,0,0)
+    for o in O+[st,bw]: o.parent=e
+    e.rotation_mode='QUATERNION'; e.location=(.079,-.076,.0405); e.rotation_quaternion=(Euler((math.radians(66),0,math.radians(20))).to_matrix()@Euler((0,0,math.radians(13))).to_matrix()).to_quaternion(); return e
 def hearts(night):
     lights(night); top(seamless(night,'#fbf7f5','#2a1420')); O=[]; g=np.random.default_rng(12)
     M=petalmat('red','#24000a','#86061a','#97091f',sss=.20,scale=.004,rough=.60,sheen=.06); S=[rose(M,i,.0300,op) for i,op in enumerate((1.,.80,.92,.70,.86,.76))]; L=[leaf(leafmat(),.062,.019,.5,.3,.10,i) for i in range(3)]; stem=leafmat('stem','#2f5a22','#4c7f33')
@@ -153,8 +175,11 @@ def hearts(night):
         O.append(o)
     a=np.linspace(0,2*np.pi,260,endpoint=False)[None]; t=np.linspace(0,1,24)[:,None]; R=(.0145+.030*t**1.4)*(1+.10*t*np.sin(a*13)+.05*t*np.sin(a*23)); o=sheet('skirt',R*np.cos(a),R*np.sin(a),(.040-.0392*t)*np.ones_like(a),paper,1,True); s=o.modifiers.new('t','SOLIDIFY'); s.thickness=.0003; O.append(o)
     sat=satin('satin','#9c0a1a'); q=np.linspace(0,2*np.pi,90); b=ribbonstrip('band',np.stack([.0172*np.cos(q),.0172*np.sin(q),0*q+.042],1),.016,sat); e,_=bow(sat,.034,.021,.040,front=True); e.location=(0,-.0300,.0415)
-    petals(M,150,(-1.3,.75),(-.26,.36),clear=((0,0,.06),),L=.027)
-    c=camera(6,17,(0,0,.1),2.2,dof=-.05,fstop=9); fit(c,corners(O),bottom=.875); return dict(expo=.02 if not night else 1.0)
+    # a table for two: rosé, candlelight and a box of chocolates
+    glassware(night); F=flutes(((-.236,.020,0),(-.180,-.040,1)),'#f3a58e'); k=.03 if not night else .10; pillar(.226,.050,.0225,.130,'#f4ead9',k,1); pillar(.276,.004,.0205,.088,'#9c1226',k,2); pillar(.180,-.022,.0195,.052,'#f4ead9',k,4); heartbox(night)
+    if night: [only(q,F) for q in (lamp('AREA',(.35,.60,.30),(-.2,0,.16),9,(1,.66,.50),.30),lamp('AREA',(-.80,.55,.32),(-.2,0,.16),10,(1,.74,.80),.30))]
+    petals(M,150,(-1.3,.75),(-.26,.36),clear=((0,0,.06),(-.232,.020,.034),(-.180,-.040,.034),(.226,.050,.040),(.276,.004,.036),(.180,-.022,.035),(.080,-.075,.050)),L=.027)
+    c=camera(6,17,(0,0,.1),2.2,dof=-.05,fstop=9); fit(c,corners(O),bottom=.875); return dict(expo=.02 if not night else .95,bounces=16,glass=False)
 def mothers_day(night):
     lights(night); top(seamless(night,'#fbf7f6','#241a2c')); O=[]; g=np.random.default_rng(5)
     Ms=[petalmat('p1','#b8486f','#eb9fb8','#f1b4c6',.35,.6,.10),petalmat('p2','#d98fa5','#f7d3dc','#f9dde4',.40,.6,.10),petalmat('p3','#8a1f45','#cf5c84','#d97798',.30,.6,.10)]; S=[peony(Ms[i%2],i,.043,(1.,.86,.94,.8)[i]) for i in range(4)]; Q=[rose(Ms[(2,1,2)[i]],20+i,.0265,(.95,.8,.7)[i]) for i in range(3)]; Lm=leafmat(); L=[leaf(Lm,.080,.024,.55,.25,0,i) for i in range(3)]; st=leafmat('stem','#3c6a2a','#6b9a48')
