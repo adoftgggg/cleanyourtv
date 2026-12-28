@@ -127,7 +127,7 @@ older version saved on the TV for those are dropped at start (`FixedLayout`). A 
 still set them.
 
 **The seasons.** Beside the clock Home shows the season, or the day's event: a lit Christmas tree in a snowy forest, carved
-pumpkins, a rabbit among painted eggs, the Eiffel Tower under fireworks (`season_scene` in [`themes/README.md`](../themes/README.md)
+pumpkins, a chocolate rabbit among painted eggs, the Eiffel Tower under fireworks (`season_scene` in [`themes/README.md`](../themes/README.md)
 lists them all). Each is a picture, one for the day and one for the night, that never moves; its ground runs on under the clock,
 where a veil keeps the words readable. Over it snow crystals, petals, leaves or foil fall, turning as they go, butterflies and bats
 fly, fireworks burst, candles burn and bulbs sparkle, some thirty steps a second, until nobody has touched the remote for ten

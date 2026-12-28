@@ -24,13 +24,14 @@ def plant(c,loc,rz=0,s=1.): e=link(bpy.data.objects.new('plant',None)); e.instan
 def snow(night):
     m=pbr('snow_02',.45); lighten(m,'#f7faff',.72,.55,.3,1.4); b=[x for x in m.node_tree.nodes if x.type=='BSDF_PRINCIPLED'][0]; b.inputs['Subsurface Weight'].default_value=.25; b.inputs['Subsurface Radius'].default_value=(.5,.8,1); b.inputs['Subsurface Scale'].default_value=.04; return m
 def hsnow(x,y): return np.clip((34-y)/20,0,1)*(.22*np.sin(x*.21+y*.13+1)+.16*np.sin(x*.37-y*.29))+.05*np.sin(x*1.3+y*.9)+.02*np.sin(x*2.9-y*2.1)+.012*np.maximum(y-6,0)**1.25-.25*np.exp(-(x*x+y*y)/30)*0
-def forest(night,clear=5.5,seed=2,n=34,X=(-34,17),near=9,smin=.55,smax=.95,h=hsnow):
+def forest(night,clear=5.5,seed=2,n=34,X=(-34,17),near=9,smin=.55,smax=.95,h=hsnow,free=()):
     A1=asset('fir_sapling_medium','fir_sapling_medium_a_LOD0','fir_sapling_medium_b_LOD0','fir_sapling_medium_c_LOD0'); S=list(A1.values()); [cone(o,o.dimensions.z*.25) for o in S]; [snowcap(m,.10,.42) for o in S for m in o.data.materials if m]; g=np.random.default_rng(seed); C=[dense(o,[(0,1,1),(1.35,.94,.985),(2.5,.98,1.01),(4.1,.92,.975),(5.3,.96,1.)],1.,'fir%d'%i) for i,o in enumerate(S)]
     for o in S: hide(o)
     P=[]
     for _ in range(6000):
         y=near+30*g.random()**1.3; x=g.uniform(*X)*(1+.012*y)
         if abs(x)<clear*(1-.012*y) and y<near+6: continue
+        if any(math.hypot(x-a,y-b)<r for a,b,r in free): continue
         if all(math.hypot(x-a,y-b)>2.9 for a,b in P): P.append((x,y))
         if len(P)>=n: break
     for i,(x,y) in enumerate(P): plant(C[i%3],(x,y,float(h(x,y))-.15*smax),g.uniform(0,6.3),g.uniform(smin,smax))
@@ -62,13 +63,13 @@ def christmas(night):
         if len(P)>=215: break
     scatter(src,P,S=Sz,I=I,name='baubles')
     # the string of lights winds down the branches
-    hot=mat('bulb',rgb('#fff1d6'),.3,emit=rgb('#ffb04a'),ek=(60 if night else 9)); B=[]
+    hot=mat('bulb',rgb('#fff1d6'),.3,emit=rgb('#ffb04a'),ek=(24 if night else 9)); B=[]
     for t in np.linspace(0,1,430):
         z=H_*(.95-.89*t**.88); a=t**.8*2*np.pi*11; p=tip(z,(a+np.pi)%(2*np.pi)-np.pi,.14,.15)
         if p is not None: B.append(p*[.90,.90,1]+g.normal(0,.02,3))
     scatter([ball('bulb',.021,hot,seg=14)],B,name='bulbs',S=g.uniform(.8,1.15,len(B)))
     for z,r,k in ((1.1,1.5,1),(2.6,1.05,.7),(4.1,.6,.45)):
-        for a in ((-2.2,-.95) if night else ()): lamp('POINT',(r*math.cos(a),r*math.sin(a),z),(0,0,0),34*k,(1,.62,.26),.25)
+        for a in ((-2.2,-.95) if night else ()): lamp('POINT',(r*math.cos(a),r*math.sin(a),z),(0,0,0),9.5*k,(1,.62,.26),.25)
     # the star
     gs=mat('star',rgb('#ffcf5c'),.22,1.,emit=rgb('#ffb63d'),ek=(1.6 if night else .25)); V_,F_=[(0,-.085,0),(0,.085,0)],[]
     for i in range(10): r=.30 if i%2==0 else .125; a=np.pi/2+i*np.pi/5; V_.append((r*np.cos(a),0,r*np.sin(a)))
@@ -82,10 +83,30 @@ def christmas(night):
         if o.name.startswith('gift') and o is not e and o.parent is None: o.parent=e
     e.scale=(7.4,)*3; e.location=(0,-.25,.06)
     c=camera(3,20,(0,0,2.5),30); fit(c,[(0,0,H_+.45),(-1.5,-1.4,0),(1.5,-1.4,0),(0,-2.5,0)],top=.228,bottom=.87); return dict(expo=.15 if not night else 1.1,bounces=6)
+def chalet(x,y,z,s,night,rz=.5):
+    """A log cabin under the snow, its windows lit."""
+    wo=mat('logs',rgb('#6b4023'),.75); ramp(wo,noise(wo,3,8,.65,stretch=(1,8,8)),[(.3,rgb('#432512')),(.7,rgb('#8a5a34'))]); bump(wo,noise(wo,8,6,stretch=(.4,8,8)),.4,.02); sn=mat('roof snow',rgb('#f6f9ff'),.6,sss=.3,sssr=(.5,.8,1),scale=.1); bump(sn,noise(sn,2.4,6),.35,.06); st=mat('chimney',rgb('#77706a'),.9); bump(st,noise(st,5,3),.8,.05); gl=mat('window',rgb('#ffcf87'),.3,emit=rgb('#ffa645'),ek=(7 if night else 1.1)); fr=mat('frame',rgb('#efe6d8'),.6); O=[]
+    w,d,h=2.1,1.5,2.1
+    for i in range(9):
+        q=.13+i*.24
+        for sy in (-1,1): O.append(tube('log',[(-w-.25,sy*d,q),(w+.25,sy*d,q)],.125,wo,kind='POLY'))
+        for sx in (-1,1): O.append(tube('log',[(sx*w,-d-.25,q+.12),(sx*w,d+.25,q+.12)],.125,wo,kind='POLY'))
+    for i in range(7):       # the gables
+        q=h+.12+i*.24; k=d*(1-(i+.6)/7.2)
+        for sx in (-1,1): O.append(tube('log',[(sx*w,-k,q),(sx*w,k,q)],.125,wo,kind='POLY'))
+    X,T=np.meshgrid(np.linspace(-w-.62,w+.62,60),np.linspace(-1,1,61)); e=(1-((X/(w+.62))**2)**8)*(1-(T**2)**9); O.append(sheet('eaves',X,T*(d+.55),h+1.88-1.95*np.abs(T)+.0*X,wo)); O[-1].modifiers.new('t','SOLIDIFY').thickness=.09; O.append(sheet('snow',X*1.02,T*(d+.62),h+1.93-1.95*np.sqrt(T**2+.004)+.34*np.clip(e,0,1)**.4+.05*np.sin(X*2.1+T*3),sn,1)); O[-1].modifiers.new('t','SOLIDIFY').thickness=.05
+    O+=[box('stack',(.52,.52,1.5),st,(.95,.55,h+1.75),0,.03),box('cap',(.66,.66,.24),sn,(.95,.55,h+2.6),0,.10),box('door',(.78,.10,1.5),fr,(.0,-d-.12,.80),0,.02),box('door',(.64,.12,1.38),wo,(.0,-d-.14,.78),0,.02)]
+    for cx in (-1.2,1.2):
+        O+=[box('frame',(.86,.08,.86),fr,(cx,-d-.13,1.18),0,.02),box('pane',(.70,.10,.70),gl,(cx,-d-.135,1.18),0,.0),box('bar',(.05,.12,.72),fr,(cx,-d-.14,1.18),0,.0),box('bar',(.72,.12,.05),fr,(cx,-d-.14,1.18),0,.0),box('sill',(.95,.24,.12),sn,(cx,-d-.20,.76),0,.05)]
+    O+=[box('pane',(.10,.62,.62),gl,(-w-.135,0,1.2),0,0.),box('bar',(.12,.05,.66),fr,(-w-.14,0,1.2),0,0.),box('bar',(.12,.66,.05),fr,(-w-.14,0,1.2),0,0.)]; e=link(bpy.data.objects.new('chalet',None))
+    for o in O: o.parent=e
+    e.location=(x,y,z-.02); e.scale=(s,)*3; e.rotation_euler[2]=rz
+    if night: lamp('POINT',(x-.12,y-1.0*s*2.6,z+.42),(0,0,0),5,(1,.60,.26),.1)
 def winter(night):
-    if night: moonlight(.10,.42)
+    if night: moonlight(.10,.42); lamp("AREA",(-1.6,-4.2,2.6),(0,0,1.),13,(1,.88,.76),1.6)
     else: day(150,.62,2.7,(1,.90,.76),(-7,-5,4),.7)
-    land(snow(night),lambda x,y:.30*hsnow(x,y)*np.clip((np.hypot(x,y)-.5)/2,.1,1)+.045*np.exp(-(x*x+y*y)/.35),X=(-26,18),Y=(-5,60),near=24,far=56); forest(night,1.6,5,60,(-24,12),9.,.13,.26,lambda x,y:.30*hsnow(x,y)); O=[]; g=np.random.default_rng(4)
+    land(snow(night),lambda x,y:.30*hsnow(x,y)*np.clip((np.hypot(x,y)-.5)/2,.1,1)+.045*np.exp(-(x*x+y*y)/.35),X=(-26,18),Y=(-5,60),near=24,far=56); forest(night,1.6,5,64,(-24,12),9.,.13,.26,lambda x,y:.30*hsnow(x,y),((-1.92,13.5,1.25),(-1.8,10.5,.8))); O=[]; g=np.random.default_rng(4)
+    chalet(-1.84,13.5,.30*float(hsnow(-1.84,13.5)),.262,night)
     sm=mat('snowball',rgb('#f6f9ff'),.62,sss=.35,sssr=(.5,.8,1),scale=.03); bump(sm,noise(sm,38,8,.7),.55,.012); bump(sm,noise(sm,240,4),.5,.003); tex=bpy.data.textures.new('lump','CLOUDS'); tex.noise_scale=.16; tex.noise_depth=4
     for i,(r,z) in enumerate(((.40,.35),(.285,.90),(.205,1.31))):
         b=ball('snow',r,sm,(0,0,z),128); b.scale=(1.03,1.0,.95); d=b.modifiers.new('d','DISPLACE'); d.texture=tex; d.strength=.045*r/.3; d.texture_coords='GLOBAL'; O.append(b)
@@ -159,11 +180,11 @@ def hang(o,spots,night,drop=.34,r=.13,k=9):
 def spring(night):
     if night: moonlight(.20,.90)
     else: day(60,.70,3.3,(1,.93,.80))
-    g=np.random.default_rng(3); gr=pbr('leafy_grass',.5); lighten(gr,'#6a8f38',.70,.95,1.,.8); land(gr,hill,near=30,far=70); T=asset('island_tree_01','island_tree_01_LOD0')['island_tree_01_LOD0']; C,D,_=leaves(T,1,15000,g); strip(T,1); T.location=(0,0,float(hill(0,0))-.05); m=pinkmat(night); S=[blossom(m,i) for i in range(5)]; n=len(C); C=C+D*.02+g.normal(0,.035,(n,3)); fl=scatter(S,C,g.uniform(0,6.3,(n,3)),g.uniform(.85,1.45,n),name='flowers'); fl.location=T.location; T.scale=fl.scale=(1.12,)*3; T.rotation_euler[2]=fl.rotation_euler[2]=.4
+    g=np.random.default_rng(3); gr=pbr('leafy_grass',.5); lighten(gr,'#4c7420',.80,.95,1.,.8); land(gr,hill,near=30,far=70); T=asset('island_tree_01','island_tree_01_LOD0')['island_tree_01_LOD0']; C,D,_=leaves(T,1,15000,g); strip(T,1); T.location=(0,0,float(hill(0,0))-.05); m=pinkmat(night); S=[blossom(m,i) for i in range(5)]; n=len(C); C=C+D*.02+g.normal(0,.035,(n,3)); fl=scatter(S,C,g.uniform(0,6.3,(n,3)),g.uniform(.85,1.45,n),name='flowers'); fl.location=T.location; T.scale=fl.scale=(1.12,)*3; T.rotation_euler[2]=fl.rotation_euler[2]=.4
     far=bpy.data.collections.new('cherry')
     for o in (T,fl): q=o.copy(); q.location=(0,0,0); far.objects.link(q)
     for x,y,s,a in ((-9.5,15,.62,2),(-17.5,24,.74,1),(-23,17,.66,4),(8.6,20,.62,3),(15,31,.72,5),(-4.4,33,.70,.5),(-33,32,.80,2.4),(-12,40,.8,3.3),(4.5,42,.8,1.2)): plant(far,(x,y,float(hill(x,y))-.05),a,s)
-    c=camera(2.5,20,(0,0,2.5),26); fit(c,corners([T])+[(-2.7,0,3),(2.7,0,3),(0,-1.2,.05)],top=.228,bottom=.86); cd=-c.location.y; P=spread(80000,cd*.55,cd+66,hill,1); P=P[np.hypot(P[:,0],P[:,1])>.35]; meadow(P,2,(.55,1.05),tone='#9cbf56',sat=.95,val=1.5,k=.55)
+    c=camera(2.5,20,(0,0,2.5),26); fit(c,corners([T])+[(-2.7,0,3),(2.7,0,3),(0,-1.2,.05)],top=.228,bottom=.86); cd=-c.location.y; P=spread(80000,cd*.55,cd+66,hill,1); P=P[(np.hypot(P[:,0],P[:,1])>.35)&(P[:,1]<22+16*g.random(len(P)))]; meadow(P,2,(.55,1.05),tone='#9cbf56',sat=.95,val=1.5,k=.55)
     # fallen petals, daisies
     pt=[]; v=np.linspace(0,1,5)[:,None]; u=np.linspace(-1,1,5)[None]; w=.62*np.sin(np.pi*(.10+.74*v))**.8; pt=join('pt',[(.020*v*np.ones_like(u),.020*w*u,.006*v**2+.004*u**2)],m,0,0); n=9000; a=g.uniform(0,6.3,n); q=3.1*np.sqrt(g.random(n))*g.uniform(.5,1.25,n); X=q*np.cos(a); Y=q*np.sin(a)-.2; scatter([pt],np.stack([X,Y,hill(X,Y)+g.uniform(.02,.13,n)],1),g.uniform(-.5,.5,(n,3))*[1,1,12],g.uniform(.9,1.5,n),name='fallen')
     dw=mat('daisy',rgb('#ffffff'),.6,sss=.1); dy=mat('eye',rgb('#f2b41c'),.7); pr=[]
@@ -270,38 +291,39 @@ def tulip(col,edge,seed,h=.20):
     for i in range(3): q=leaf(lm,.17*g.uniform(.8,1.05),.017,.55,.5,0,seed*3+i,44,13); q.data.transform(Euler((math.radians(g.uniform(62,76)),0,g.uniform(0,6.3))).to_matrix().to_4x4()); L.append(q)
     bpy.ops.object.select_all(action='DESELECT'); [q.select_set(True) for q in [f,s]+L]; bpy.context.view_layer.objects.active=f; bpy.ops.object.join(); return f
 def rabbit(night):
-    """A real little body under a real coat: some hundred and fifty thousand hairs, combed from nose to tail."""
-    B=[((.050,0,.098),(.104,.076,.096)),((.105,0,.080),(.062,.070,.070)),((-.030,0,.118),(.064,.056,.086)),((-.052,0,.172),(.044,.042,.050)),((-.082,0,.224),(.049,.0385,.039)),((-.062,0,.232),(.036,.034,.034)),((-.114,0,.213),(.030,.0235,.0205)),((-.128,0,.209),(.019,.0185,.0155)),((.158,0,.062),(.024,.024,.026))]
-    for s in (-1,1): B+=[((.052,s*.050,.068),(.072,.034,.060)),((-.008,s*.056,.0155),(.062,.0185,.0150)),((-.108,s*.0155,.206),(.020,.0165,.0160)),((-.064,s*.026,.060),(.0185,.0165,.055)),((-.078,s*.026,.0125),(.027,.0150,.0120)),((-.030,s*.030,.105),(.040,.034,.055)),((-.089,s*.027,.243),(.020,.012,.010))]
-    P=[]
-    for c,q in B: b=ball('b',1,None,c,40); b.scale=q; P.append(b)
-    bpy.ops.object.select_all(action='DESELECT'); [q.select_set(True) for q in P]; bpy.context.view_layer.objects.active=P[0]; bpy.ops.object.join(); o=P[0]; bpy.ops.object.transform_apply(location=True,rotation=True,scale=True); m=o.modifiers.new('r','REMESH'); m.mode='VOXEL'; m.voxel_size=.0030; s=o.modifiers.new('s','SMOOTH'); s.factor=.5; s.iterations=9; bake(o); sk=mat('skin',rgb('#8a6a50'),.8); o.data.materials.clear(); o.data.materials.append(sk); smooth(o); O=[o]; g=np.random.default_rng(1)
-    me=o.data; me.calc_loop_triangles(); T=np.empty(len(me.loop_triangles)*3,np.int32); me.loop_triangles.foreach_get('vertices',T); T=T.reshape(-1,3); V=np.empty(len(me.vertices)*3,np.float32); me.vertices.foreach_get('co',V); V=V.reshape(-1,3); Nn=np.empty(len(me.vertices)*3,np.float32); me.vertices.foreach_get('normal',Nn); Nn=Nn.reshape(-1,3); A_=np.linalg.norm(np.cross(V[T[:,1]]-V[T[:,0]],V[T[:,2]]-V[T[:,0]]),axis=1); head=lambda p:np.clip((p[:,2]-.165)/.03,0,1)*np.clip((-.02-p[:,0])/.03,0,1); cen=V[T].mean(1); wgt=A_*(1+1.8*head(cen)); n=165000; k=g.choice(len(T),n,p=wgt/wgt.sum()); a,b=np.sqrt(g.random(n)),g.random(n); w=np.stack([1-a,a*(1-b),a*b],1)[...,None]; p=(V[T[k]]*w).sum(1); N=(Nn[T[k]]*w).sum(1); N/=np.linalg.norm(N,axis=1,keepdims=True)
-    x,y,z=p.T; hd=head(p); foot=np.clip((.030-z)/.014,0,1); tail=np.clip((x-.138)/.012,0,1); muz=np.clip((-.100-x)/.022,0,1)*hd
-    F=np.stack([1.0-.55*np.clip((.10-z)/.1,0,1),0*x,-.55+.35*hd],1); F-=(F*N).sum(1,keepdims=True)*N; F/=np.linalg.norm(F,axis=1,keepdims=True)+1e-6; Lh=(.0155*(1-hd)+.0062*hd)*(1-.62*foot)*(1-.45*muz); Lh=Lh*(1+.35*tail)*g.uniform(.72,1.22,n); lay=(.42+.25*tail)[:,None]; clump=np.stack([np.sin(p@v_*k_+f_) for v_,k_,f_ in ((np.array([.3,1,.2]),210,0),(np.array([1,.2,.6]),190,2),(np.array([.4,.5,1]),230,4))],1)*.17
-    t=np.linspace(0,1,6)[None,:,None]; D=N*lay+F+clump+g.normal(0,.10,(n,3)); D/=np.linalg.norm(D,axis=1,keepdims=True); H=(p-N*.0008)[:,None]+Lh[:,None,None]*(D[:,None]*t+N[:,None]*.22*t*(1-t)+F[:,None]*.16*t**2)
-    ey=np.array([-.0985,.0360,.2330]); 
-    for s_ in (-1,1): q=np.linalg.norm(p-ey*[1,s_,1],axis=1); keep=q>.0112; H,p,N,x,y,z,hd,foot,tail,muz,n_=[v[keep] for v in (H,p,N,x,y,z,hd,foot,tail,muz,np.zeros(len(p)))]
-    n=len(p); brown,dark,cream=L3('#8a5c36'),L3('#4a2f1c'),L3('#f3e9da'); nz=.5+.5*np.sin(p@np.array([90,60,70])+3*np.sin(p@np.array([40,90,30]))); base=brown*(1-.35*nz[:,None])+dark*.35*nz[:,None]; belly=np.clip((-N[:,2]-.05)/.45,0,1)*np.clip((.16-z)/.03,0,1); chest=np.clip((-.050-x)/.022,0,1)*np.clip((.172-z)/.02,0,1)*np.clip(1-np.abs(y)/.045,0,1)*1.3; blaze=np.clip(1-np.abs(y)/.0085,0,1)*np.clip((-.085-x)/.02,0,1)*hd*1.4; ring=np.exp(-((np.linalg.norm(p*[1,0,1]-ey*[1,0,1],axis=1)-.0145)/.0050)**2)*hd*.8; W_=np.clip(np.maximum.reduce([belly,chest,blaze,muz*1.3*(np.clip((.214-z)/.008,0,1)+.35),tail*1.2,foot*.75,ring]),0,1)[:,None]; C=(base*(1-W_)+cream*W_)*g.uniform(.72,1.22,(n,1)); C2=np.repeat(C[:,None],6,1)*np.linspace(.55,1.12,6)[None,:,None]; fm=hairmat('fur',None,.50,sheen=.25,spec=.35,trans=.25); O.append(hairs('coat',H,np.where(hd>.5,.000115,.000175),fm,(1,.25),C2))
-    # ears: a cupped blade, rosy inside, furred outside
-    for s_ in (-1,1):
-        v=np.linspace(0,1,60)[:,None]; u=np.linspace(-1,1,31)[None]; L=.128; w=.0205*np.sin(np.pi*np.clip(v*.90+.10,0,1))**.75; cup=.0135*(1-v**2*.55); X=u*w; Y=-cup*(1-u**2)+.0*v; Z=L*v; Mx=Matrix.Translation((-.058,s_*.0155,.248))@Euler((-s_*.17,.30,0)).to_matrix().to_4x4()@Euler((0,0,-math.pi/2+s_*.62)).to_matrix().to_4x4(); Q=np.stack([X,np.broadcast_to(Y,X.shape),np.broadcast_to(Z,X.shape)],-1).reshape(-1,3); Q[:,1]+=-.020*(Q[:,2]/L)**2*-1; R_=np.array(Mx)[:3,:3]; Qw=Q@R_.T+np.array(Mx)[:3,3]; em=mat('ear%d'%s_,rgb('#e9a894'),.55,sss=.6,sssr=(1,.35,.25),scale=.006); bump(em,noise(em,180,4),.15,.0008); e=sheet('ear',*Qw.T.reshape(3,60,31),em); sd=e.modifiers.new('t','SOLIDIFY'); sd.thickness=.0016; O.append(e)
-        G=Qw.reshape(60,31,3); du=np.gradient(G,axis=1); dv=np.gradient(G,axis=0); nn=np.cross(du,dv); nn/=np.linalg.norm(nn,axis=2,keepdims=True); c0=G.mean(1,keepdims=True); 
-        if ((G[30,15]-G[30].mean(0))@nn[30,15])<0: nn=-nn
-        m_=17000; iv,iu=g.integers(0,59,m_),g.integers(0,30,m_); fr=g.random((m_,2,1)); p=G[iv,iu]+dv[iv,iu]*fr[:,0]+du[iv,iu]*fr[:,1]; N=nn[iv,iu]; tg=dv[iv,iu]; tg=tg/np.linalg.norm(tg,axis=1,keepdims=True); inner=g.random(m_)<.16; sgn=np.where(inner,-1,1)[:,None]; ln=(np.where(inner,.0040,.0062)*g.uniform(.7,1.2,m_))[:,None,None]; H=p[:,None]+ln*(tg[:,None]*t+sgn[:,None]*N[:,None]*(.34*t))+g.normal(0,.0004,(m_,6,3))*t; edge=(np.abs(iu/30-.5)>.42)[:,None]; C=np.where(inner[:,None],L3('#f4ddd0'),brown*(1-.35*edge)+dark*.35*edge)*g.uniform(.7,1.2,(m_,1)); C=C*(1-.45*np.clip((iv/60-.80)/.2,0,1)[:,None]); O.append(hairs('earfur',H,.00015,fm,(1,.25),np.repeat(C[:,None],6,1)*np.linspace(.6,1.1,6)[None,:,None]))
-    eye=mat('eye',rgb('#2a1408'),.03,coat=1,coatr=.0,spec=.8); no=mat('nose',rgb('#d98f8a'),.35,sss=.4,sssr=(1,.4,.3),scale=.004)
-    for s_ in (-1,1): b=ball('eye',.0098,eye,tuple(ey*[1,s_*.955,1]),48); O.append(b)
-    b=ball('nose',.0052,no,(-.1465,0,.2145),32); b.scale=(.7,1.15,.8); O.append(b); W=[]
-    for s_ in (-1,1):
-        for i in range(15): p0=np.array([-.130+g.uniform(-.006,.006),s_*g.uniform(.011,.017),.2085+g.uniform(-.006,.006)]); d=np.array([g.uniform(-.35,.30),s_*1.,g.uniform(-.30,.35)]); d/=np.linalg.norm(d); l_=g.uniform(.035,.062); tt=np.linspace(0,1,8)[:,None]; W.append(p0+d*l_*tt+np.array([.012,0,-.014])*tt**2)
-    O.append(hairs('whiskers',W,.00011,hairmat('wh','#fbf7ef',.3),(1,.2))); e=link(bpy.data.objects.new('rabbit',None))
-    for q in O: q.parent=e
-    return e,O
-def easter(night):
-    if night: moonlight(.11,.40,(4,5,7)); lamp('AREA',(-1.1,-1.2,1.0),(0,0,.12),11,(1,.70,.42),.5); lamp('AREA',(1.2,1.2,1.0),(0,0,.15),7,(.6,.75,1.),.5)
+    """The chocolate rabbit of the confectioner's window: cast in a mould, its coat engraved, a gold ribbon and a bell round its neck. It looks towards -X."""
+    def blob(c,q,rot=(0,0,0)): b=ball('b',1,None,(0,0,0),56); b.data.transform(Matrix.Translation(c)@Euler(rot).to_matrix().to_4x4()@Matrix.Diagonal((*q,1))); return b
+    P=[blob((.012,0,.092),(.074,.066,.092),(0,-.10,0)),blob((-.012,0,.150),(.050,.049,.062),(0,-.18,0)),blob((-.030,0,.228),(.054,.047,.048),(0,.12,0)),blob((-.064,0,.214),(.031,.031,.026)),blob((.088,0,.040),(.026,.026,.026)),blob((.0,0,.010),(.098,.074,.012))]
+    for s in (-1,1):
+        P+=[blob((.022,s*.048,.062),(.060,.031,.056),(0,.15,0)),blob((-.048,s*.044,.024),(.052,.020,.017),(0,0,s*.10)),blob((-.052,s*.024,.128),(.018,.0155,.044),(s*.12,.55,0)),blob((-.078,s*.018,.098),(.017,.0135,.0125)),blob((-.071,s*.0145,.206),(.018,.0155,.0145)),blob((-.052,s*.029,.236),(.017,.012,.014))]
+        e=ball('ear',1,None,(0,0,0),72); v=np.empty(len(e.data.vertices)*3,np.float32); e.data.vertices.foreach_get('co',v); v=v.reshape(-1,3); h=(v[:,2]+1)/2; w=.0225*np.interp(h,[0,.12,.45,.75,.92,1],[.62,.78,1.08,.98,.70,.52]); f=np.clip(-v[:,0],0,1); q=np.stack([v[:,0]*.0120+.0145*f*np.exp(-(v[:,1]/.62)**4)*np.exp(-((h-.52)/.36)**4),v[:,1]*w,h*.150],1); e.data.vertices.foreach_set('co',q.astype(np.float32).ravel()); e.data.transform(Matrix.Translation((-.010,s*.0170,.250))@Euler((-s*.13,.20,-s*.30)).to_matrix().to_4x4()); P.append(e)
+    bpy.ops.object.select_all(action='DESELECT'); [q.select_set(True) for q in P]; bpy.context.view_layer.objects.active=P[0]; bpy.ops.object.join(); o=P[0]; m=o.modifiers.new('r','REMESH'); m.mode='VOXEL'; m.voxel_size=.0015; s=o.modifiers.new('s','SMOOTH'); s.factor=.5; s.iterations=16; bake(o); smooth(o)
+    # the engraver's strokes: short locks combed along the body, none on the face, the paws and inside the ears
+    d=o.data; n=len(d.vertices); V=np.empty(n*3,np.float32); d.vertices.foreach_get('co',V); V=V.reshape(-1,3); N=np.empty(n*3,np.float32); d.vertices.foreach_get('normal',N); N=N.reshape(-1,3); x,y,z=V.T; an=np.arctan2(y,x-.01)
+    def locks(k,rz,sh):       # rows of pointed tufts, each row set between those above it
+        r=z/rz+.30*np.sin(an*3+sh)+.16*np.sin(an*7+2*sh); i=np.floor(r); t=r-i; u=an*k/(2*np.pi)+.5*(i%2)+.10*np.sin(i*2.3); c=np.abs((u%1)-.5)*2; tip=np.clip(1-c**1.5,0,1); return np.clip((t-(1-tip)*.85)/.35,0,1)*(1-t)**.6+.35*np.abs(np.sin(c*7+t*2))*t*(1-t)
+    face=np.clip((z-.185)/.018,0,1); low=np.clip((.034-z)/.012,0,1); paw=np.exp(-(((x+.074)/.024)**2+((z-.100)/.020)**2+((np.abs(y)-.018)/.020)**2)); k=(1-face)*(1-low)*(1-np.clip(paw*2,0,1)); H_=.0021*(.65*locks(17,.0270,0)+.35*locks(29,.0170,1.3))*k
+    H_+=-.0011*(1-low)*np.exp(-(((np.abs(y)-.048)/.03)**2))*0
+    for s in (-1,1): H_-=.0022*np.exp(-((np.abs(y-s*.0445)-.0068)/.0014)**2)*np.clip((-.076-x)/.010,0,1)*np.clip((.030-z)/.006,0,1)        # the toes
+    H_-=.0024*np.exp(-(y/.0013)**2)*np.clip((-.080-x)/.006,0,1)*np.clip((.209-z)/.003,0,1)*np.clip((z-.193)/.004,0,1)       # the lip under the nose
+    e_=np.array([-.0610,.0365,.2360]); rr=np.sqrt(((x-e_[0])/1.0)**2+((np.abs(y)-e_[1])/1.4)**2+((z-e_[2])/1.12)**2); H_-=.0016*np.exp(-((rr-.0118)/.0016)**2)*(z>.2)
+    ey=np.stack([an*0,an*0],1); V=V+N*H_[:,None]; d.vertices.foreach_set('co',V.astype(np.float32).ravel()); d.update(); O=[o]
+    ch=mat('chocolate',rgb('#4a1f0b'),.30,sss=.10,sssr=(1,.45,.2),scale=.004,coat=.30,coatr=.12,spec=.5); ramp(ch,noise(ch,9,4),[(.30,rgb('#431a08')),(.72,rgb('#57270f'))]); bump(ch,noise(ch,55,3),.05,.003); o.data.materials.clear(); d.materials.append(ch)
+    dk=mat('dark',rgb('#160703'),.10,coat=1.,coatr=.02); wh=mat('white chocolate',rgb('#f3e2c0'),.30,sss=.4,sssr=(1,.8,.5),scale=.004,coat=.3)
+    for s in (-1,1): b=ball('eye',1,dk,(e_[0]-.0005,s*e_[1]*.985,e_[2]),48); b.scale=(.0086,.0050,.0100); b.rotation_euler=(0,0,-s*.25); O.append(b)
+    b=ball('nose',1,mat('nose',rgb('#d58a86'),.3,sss=.4,scale=.004,coat=.4),(-.0915,0,.2175),32); b.scale=(.0045,.0074,.0052); O.append(b)
+    # the ribbon and the bell
+    sa=satin('gold ribbon','#d99a26'); sa.node_tree.nodes['Principled BSDF'].inputs['Metallic'].default_value=.55; a=np.linspace(0,2*np.pi,120); zc=lambda t:.1865+.0075*np.cos(t); vt=np.arctan2(V[:,1],V[:,0]+.020); vr=np.hypot(V[:,1],V[:,0]+.020); rn=np.array([vr[(np.abs(np.angle(np.exp(1j*(vt-t))))<.09)&(np.abs(V[:,2]-zc(t))<.0062)].max() for t in a[:-1]]); kn=np.exp(-.5*(np.arange(-9,10)/4.)**2); kn/=kn.sum(); rn=np.convolve(np.r_[rn[-9:],rn,rn[:9]],kn,'valid')+.0016; rn=np.r_[rn,rn[:1]]; xf=float(-.020-rn[len(rn)//2]); O.append(ribbonstrip('collar',np.stack([-.020+rn*np.cos(a),rn*np.sin(a),zc(a)],1),.0125,sa,(.12,0,1),.0006)); e,B=bow(sa,.034,.0165,.052,3,front=True); e.rotation_euler=(-.12,0,-math.pi/2+.25); e.location=(xf-.0015,-.004,.1775); O+=B
+    au=mat('bell gold',rgb('#f0bf4a'),.14,1.); g_=link(bpy.data.objects.new('bell',None)); L=[ball('bell',.0125,au,(0,0,0),48),tube('seam',[(.0126*math.cos(t),.0126*math.sin(t),0) for t in np.linspace(0,2*np.pi,40,endpoint=False)],.0009,au,True),box('slot',(.0022,.0130,.0170),dk,(-.0062,0,-.0055),0,.0006),tube('loop',[(0,.0035*math.cos(t),.0135+.0035*math.sin(t)) for t in np.linspace(0,2*np.pi,20,endpoint=False)],.0009,au,True)]
+    for q in L: q.parent=g_
+    g_.location=(xf-.0135,-.006,.1610); O+=[L[0]]; e2=link(bpy.data.objects.new('rabbit',None))
+    for q in [o]+[z_ for z_ in bpy.context.scene.objects if z_.parent is None and z_ is not e2 and z_.name.split('.')[0] in ('eye','nose','collar','bow','bell')]: q.parent=e2
+    return e2,O
+def easter(night,back=False):
+    if night: moonlight(.11,.40,(4,5,7)); lamp('AREA',(-1.1,-1.2,1.0),(0,0,.12),21,(1,.72,.46),.6); lamp('AREA',(1.2,1.2,1.0),(0,0,.15),7,(.6,.75,1.),.5)
     else: day(60,.70,3.2,(1,.92,.78),(-6,-5,6)); 
-    h=lambda x,y:.012*np.sin(x*2.1+.5)+.010*np.sin(x*3.3+y*2)+.030*np.maximum(y-1.2,0)**1.1*.5; g=np.random.default_rng(5); gr=pbr('leafy_grass',2.2); lighten(gr,'#6a8f38',.72,.95,1.,.8); land(gr,h,X=(-9,7),Y=(-2.6,14),near=3.2,far=8,n=(300,300)); e,O=rabbit(night); e.rotation_euler[2]=math.radians(38); e.location=(0,0,.006); bpy.context.view_layer.update()
-    c=camera(2.6,20,(0,0,.18),2.2,dof=-.03,fstop=8); fit(c,corners([o for o in O if o.type=='MESH' and o.name[:3] in ('b.0','b','ear')])+[(0,-.24,.0)],top=.228,bottom=.875); cd=-c.location.y
+    h=lambda x,y:.012*np.sin(x*2.1+.5)+.010*np.sin(x*3.3+y*2)*np.clip(3-y*.5,0,1)+.030*np.sin(x*.55+1)*np.clip((y-2)/4,0,1); g=np.random.default_rng(5); gr=pbr('leafy_grass',2.2); lighten(gr,'#4a7a1c' if not night else '#4c7420',.82,.95,1.,.8); land(gr,h,X=(-26,20),Y=(-2.6,60),near=26,far=48,n=(500,420)); e,O=rabbit(night); e.rotation_euler[2]=math.radians(38); e.location=(0,0,.034); bpy.context.view_layer.update()
+    c=camera(1.5,20,(0,0,.18),2.2,dof=-.03,fstop=7); fit(c,corners(O[:1])+[(0,-.20,.0)],top=.232,bottom=.865); cd=-c.location.y
     E=[egg('stripe',('#f7f1e6','#7a4fc4','#e2589a')),egg('zig',('#4aa9d8','#fdf8ee','#f6c944')),egg('dot',('#f3c33f','#fbf6ea','#e4603f')),egg('flower',('#f6b7cb','#ffffff','#f3b52f','#c43f78')),egg('stripe',('#fdf7ea','#2f9d8c','#f3b740')),egg('dot',('#6cbf6a','#fdf8ee','#fdf8ee')),egg('flower',('#8a63cf','#ffe27a','#ffffff','#ffffff')),egg('zig',('#ef7d5a','#fff6e6','#fff6e6'))]; K=[]
     def lay(i,x,y,rz,tilt=1.25): o=copy(E[i]); o.location=(x,y,float(h(x,y))+.0400); o.rotation_euler=(tilt,g.uniform(-.2,.2),rz); K.append((x,y,.034))
     for q in ((0,-.245,-.135,.5),(1,-.170,-.195,2.),(2,-.085,-.165,1.1,.9),(3,-.300,-.055,2.8),(4,.055,-.200,.3),(6,.140,-.170,2.2),(5,.205,-.110,1.4,.7),(7,-.58,-.10,.6),(2,-.66,-.05,2.),(3,-.93,-.12,1.),(1,-1.22,.02,.4),(0,-1.30,-.06,2.4),(6,-1.55,.05,1.),(4,.52,-.08,.8)): lay(*q)
@@ -309,9 +331,22 @@ def easter(night):
     for i,(x,y,z) in enumerate(((-.055,-.012,.078),(.0,-.030,.082),(.055,-.010,.078),(-.028,.032,.084),(.030,.034,.084),(.002,.004,.108))): o=copy(E[(i*3+1)%8]); o.location=(.285+x,.045+y,z); o.rotation_euler=(g.uniform(.5,1.4),g.uniform(-.5,.5),g.uniform(0,6))
     T=[tulip('#d81f3c','#f0b030',1),tulip('#f4b81f','#e98a1a',2),tulip('#e8608f','#fbd9e2',3),tulip('#fbf3e4','#e8e0a0',4),tulip('#8a3fb0','#5a1f80',5)]; P=[];
     for x,y in ((-.33,.16),(-.42,.26),(-.27,.30),(-.52,.14),(.44,.20),(.52,.30),(.40,.36),(.60,.16),(-.80,.18),(-.88,.30),(-1.05,.22),(-1.22,.34),(-1.45,.20),(-1.62,.33),(-1.86,.24),(-.65,.42),(-1.35,.5),(.78,.32),(.20,.50)): P.append((x,y,float(h(x,y))-.004)); K.append((x,y,.012))
-    n=len(P); scatter(T,P,np.stack([g.normal(0,.06,n),g.normal(0,.06,n),g.uniform(0,6.3,n)],1),g.uniform(.86,1.12,n),np.arange(n)%5,name='tulips'); [hide(q) for q in E]; P=spread(75000,cd*.62,cd+9,h,1); k=np.ones(len(P),bool)
-    for x,y,q in K+[(0,0,.10),(.05,-.02,.10)]: k&=np.hypot(P[:,0]-x,P[:,1]-y)>q*.8
-    P=P[k]; near=np.clip((P[:,1]+.30)/.5,0,1); A_=meadow(P,2,(.26,.44),tone='#9cbf56',sat=.95,val=1.5,k=.55)
+    n=len(P); scatter(T,P,np.stack([g.normal(0,.06,n),g.normal(0,.06,n),g.uniform(0,6.3,n)],1),g.uniform(.86,1.12,n),np.arange(n)%5,name='tulips'); [hide(q) for q in E]; P=spread(78000,cd*.62,cd+14,h,1); k=np.ones(len(P),bool)
+    for x,y,q in K+[(0,0,.150),(-.09,-.06,.09)]: k&=np.hypot(P[:,0]-x,P[:,1]-y)>q*.8
+    P=P[k&(P[:,1]<4+9*g.random(len(P)))]; A_=meadow(P,2,(.26,.44),tone='#9cbf56',sat=.95,val=1.5,k=.55)
+    if not back: return daisies(K,cd,h,g,night)
+    # an orchard in flower, far behind: photographed alone, sky.py puts it out of focus
+    T=asset('tree_small_02','tree_small_02_LOD0')['tree_small_02_LOD0']; tw=T.copy(); tw.data=T.data.copy()
+    for o_,tn,sa_,va in ((T,'#7fae45',1.,1.5),(tw,'#f4b6cb',.35,2.)):
+        for i,m in enumerate(o_.data.materials):
+            if m and 'leaves' in m.name: m=m.copy(); o_.data.materials[i]=m; lighten(m,tn,.75 if o_ is tw else .45,None,sa_,va)
+    link(tw); g2=np.random.default_rng(14)
+    for i in range(46): x=-15+28*(i+g2.uniform(-.3,.3))/45; y=g2.uniform(17,30); copy((T,tw)[int(g2.random()<.45)],(x*(.55+.45*y/30),y,float(h(x,y))-.05),(0,0,g2.uniform(0,6.3)),g2.uniform(.17,.30)*y/22)
+    hide(T); hide(tw); c.data.dof.use_dof=False
+    for o_ in bpy.context.scene.objects:
+        if not (o_.name.startswith('tree_small') or o_.type in ('LIGHT','CAMERA')): o_.hide_render=True
+    return dict(expo=.22 if not night else 1.05,bounces=6)
+def daisies(K,cd,h,g,night):
     dw=mat('daisy',rgb('#ffffff'),.6,sss=.1); dy=mat('dc',rgb('#f2b41c'),.7); pr=[]
     for i in range(17): a=i*2*np.pi/17; v=np.linspace(0,1,6)[:,None]; u=np.linspace(-1,1,5)[None]; X=.0030+.0085*v*np.ones_like(u); Y=.0013*np.sin(np.pi*(.2+.62*v))*u; Z=.0022*v**1.5*np.ones_like(u)+.0004*u**2; pr.append((X*np.cos(a)-Y*np.sin(a),X*np.sin(a)+Y*np.cos(a),Z))
     d=join('daisy',pr,dw,1,.0002); q=ball('dc',.0034,dy,(0,0,.0010),20); s=bake(tube('ds',[(0,0,-.05),(0.002,0,0)],.0005,leafmat('dstem'))); bpy.ops.object.select_all(action='DESELECT'); [z.select_set(True) for z in (d,q,s)]; bpy.context.view_layer.objects.active=d; bpy.ops.object.join(); Q=spread(170,cd*.72,cd+3.,h,9); k=np.ones(len(Q),bool)
@@ -398,7 +433,7 @@ def july(night):
     return dict(expo=.0 if not night else .7,bounces=5,**(NV if night else {}))
 def summer(night):
     g=np.random.default_rng(3)
-    if night: sky('belfast_sunset_puresky',.30,150,(1,.66,.60),1.5); lamp('SUN',(-.35,30,3.4),(0,0,0),.16,(1,.36,.07),2.2); lamp('AREA',(-5,-7,4),(0,0,1),240,(.80,.66,.92),4)
+    if night: sky('belfast_sunset_puresky',.30,150,(1,.66,.60),1.5); lamp('SUN',(-.35,30,3.4),(0,0,0),.085,(1,.40,.12),2.2); lamp('AREA',(-5,-7,4),(0,0,1),240,(.80,.66,.92),4)
     else: day(60,.85,3.8,(1,.94,.82),(-5,-6,7.5))
     sh=lambda x:3.3+.55*np.sin(x*.21+.4)+.22*np.sin(x*.55+1); h=lambda x,y:.10*np.sin(x*.4+y*.3)*np.clip((sh(x)-y)/2,0,1)+.045*np.sin(x*1.1-y*.8)*np.clip((sh(x)-y)/2,0,1)+.16*np.clip((sh(x)-y),-3,1.5)-.17
     # sand: photographed grain, wind ripples, darker where the water has just been
@@ -447,6 +482,6 @@ def summer(night):
     for o in Q: o.parent=e
     e.location=(-17.,150.,-.25); e.rotation_euler=(.06,0,.35); e.scale=(.95,)*3
     c=camera(3.3,24,(0,0,1.5),12); fit(c,[(-2.9,1,0),(2.35,0,0),(-1.2,.8,3.75),(0,-1.25,-.02),(1.0,0,2.9)],top=.228,bottom=.875); return dict(expo=.0 if not night else .1,bounces=6,**(NV if night else {}))
-SC2={'christmas':christmas,'winter':winter,'spring':spring,'autumn':autumn,'halloween':halloween,'easter':easter,'july-14':july,'summer':summer}
+SC2={'orchard':lambda n:easter(n,True),'christmas':christmas,'winter':winter,'spring':spring,'autumn':autumn,'halloween':halloween,'easter':easter,'july-14':july,'summer':summer}
 if __name__=='__main__':
     for a in sys.argv[sys.argv.index('--')+1:]: k,m=a.rsplit('_',1); reset(); t=time.time(); d=SC2[k](m=='N'); print('ready',a,round(time.time()-t),'s',flush=True); flames(a); shoot(a,**d)

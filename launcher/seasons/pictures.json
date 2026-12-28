@@ -10,7 +10,7 @@
   {"scene": "hearts", "moves": "roses", "strip": "roses"},
   {"scene": "party", "moves": "confetti", "strip": "confetti"},
   {"scene": "easter", "moves": "petals", "strip": "petals", "wings": "butterfly", "night": {"moves": "fireflies", "strip": null, "wings": null}},
-  {"scene": "epiphany", "moves": "motes", "lights": [[540, 75, 800, 215], 18, 215]},
+  {"scene": "epiphany", "moves": "motes", "lights": [[626, 78, 768, 164], 14, 200]},
   {"scene": "carnival", "moves": "confetti", "strip": "confetti"},
   {"scene": "may-1", "moves": "motes"},
   {"scene": "mothers-day", "moves": "petals", "strip": "petals"}

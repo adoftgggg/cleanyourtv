@@ -6,7 +6,7 @@ MIT licence: scenes built and photographed in [Blender](https://www.blender.org)
 ## From what
 
 Most of what is in them is modelled by the scripts here: the roses, the peonies, the lily of the valley, the mask and its plumes, the
-galette and its crown, the rabbit, the eggs, the pumpkins, the snowman, the palms, the beach, the Eiffel Tower, the gifts and the
+galette and its crown, the chocolate rabbit, the eggs, the pumpkins, the snowman and the cabin, the palms, the beach, the Eiffel Tower, the gifts and the
 balloons. The rest comes from [Poly Haven](https://polyhaven.com), whose assets are
 [CC0](https://polyhaven.com/license): free of any condition, named here to thank their makers.
 
@@ -24,6 +24,7 @@ the other scripts need Python 3 with Pillow, numpy and opencv-python.
 1. `python fetch.py` downloads the Poly Haven assets into `work/studio/assets` and checks each file (1.6 GB).
 2. `blender -b -P table.py -- hearts_J hearts_N …` photographs the scenes laid on a table, `nature.py` those under the sky
    (`_J` by day, `_N` by night), into `work/studio/out`. `SCALE=.4 SPP=16` gives a quick look; the shipped ones are `SCALE=1 SPP=110`.
+   `orchard_J` and `orchard_N` are the trees behind the Easter scene, which `sky.py` needs as well.
 3. `blender -b -P sprites.py -- snow petals roses leaves confetti gold butterfly bat` turns what falls and flies once round.
 4. `python sky.py hearts_J hearts_N …` sets each scene on Home's own background, with its sky and the veil behind the clock.
 5. `python make_pictures.py` writes it all into the launcher, with `SeasonPictures.java`. `pictures.json` says what moves over what.
