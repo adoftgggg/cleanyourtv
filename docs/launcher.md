@@ -168,8 +168,9 @@ to its name while the others fold to their icon.
 **Light and dark.** When Auto turns Home light or dark, or another appearance is picked in Launcher settings,
 Home fades into the new background colour and the rebuilt Home fades in from it, instead of a cut. A box without a
 clock battery that was unplugged starts at an old date until the network gives the time, a few seconds after Home: in
-Auto, Home then waits under a plain cover with the family's names and appears once, in the right appearance
-(after nine seconds without a network, in the one it had last time).
+Auto, Home then stands as it did last time, ready for the remote at once, and changes appearance when the time has come
+and no key has been pressed for three seconds. During the TV's first minute the season's scene stands still, and the key
+helper (`InputKeyService`) starts filtering after a minute and a half: both leave the start to the remote.
 
 **The greeting.** In French, English and Hebrew each part of the day has several greetings ("Bonjour",
 "Belle journée", "Coucou"...; `greetings_morning`, `_afternoon`, `_evening`, `_night`), one drawn on each

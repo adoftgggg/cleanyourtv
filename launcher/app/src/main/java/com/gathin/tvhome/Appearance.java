@@ -58,6 +58,13 @@ final class Appearance {
                 Context.MODE_PRIVATE).getLong(CLOCK_KEY, 0), android.os.SystemClock.elapsedRealtime());
     }
 
+    /** Today; while the clock still shows its old date, the last day it was right. */
+    static LocalDate today(Context ctx) {
+        if (clockTrusted(ctx)) return LocalDate.now();
+        long seen = ctx.getSharedPreferences(Config.SETTINGS_NAME, Context.MODE_PRIVATE).getLong(CLOCK_KEY, 0);
+        return java.time.Instant.ofEpochMilli(seen).atZone(ZoneId.systemDefault()).toLocalDate();
+    }
+
     /** Home shows in this appearance with a clock that is right: the next start can tell an old date by it. */
     static void clockSeen(Context ctx, boolean light) {
         if (!clockTrusted(ctx)) return;

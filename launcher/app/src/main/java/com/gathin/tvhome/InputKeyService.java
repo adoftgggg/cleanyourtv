@@ -1,8 +1,12 @@
 package com.gathin.tvhome;
 
 import android.accessibilityservice.AccessibilityService;
+import android.accessibilityservice.AccessibilityServiceInfo;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.SystemClock;
 import android.view.KeyEvent;
 import android.view.accessibility.AccessibilityEvent;
 import java.util.Collections;
@@ -52,7 +56,11 @@ public class InputKeyService extends AccessibilityService {
         consumeVolumeKeys = config.consumeVolumeKeys;
         appKeys = RemoteKeys.parseAppKeys(config.appKeys);
         appScancodes = RemoteKeys.parseAppScancodes(config.appKeys);
-        RemoteKeys.applyKeyFilter(this, config.keyFilter);
+        long calm = BOOT_CALM_MS - SystemClock.elapsedRealtime();
+        boolean later = config.keyFilter && calm > 0 && !config.consumeVolumeKeys && !config.gamepadPassthrough && !config.volumePausesFilter;
+        RemoteKeys.applyKeyFilter(this, config.keyFilter && !later);
+        handler.removeCallbacks(filterNow);
+        if (later) handler.postDelayed(filterNow, calm);
         holdAppKeys = RemoteKeys.parseHoldAppKeys(config.appKeys);
         holdAppScancodes = RemoteKeys.parseHoldAppScancodes(config.appKeys);
         frontAppKeys = RemoteKeys.parseFrontAppKeys(config.appKeys);
@@ -60,6 +68,19 @@ public class InputKeyService extends AccessibilityService {
         // gamepad_passthrough and volume_pauses_filter, off by default.
         if (gamepads == null) gamepads = GamepadPassthrough.start(this, config);
     }
+
+    /**
+     * A filtered key goes through Android's busiest thread and back before the app in front gets it. While the TV starts its own
+     * services that took up to a second, so this first minute and a half the remote speaks to Home directly.
+     */
+    private static final long BOOT_CALM_MS = 90_000;
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    private final Runnable filterNow = () -> {
+        AccessibilityServiceInfo info = getServiceInfo();
+        if (info == null) return;
+        info.flags |= AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS;
+        setServiceInfo(info);
+    };
 
     private boolean isInputKey(int keyCode) {
         if (keyCode == KeyEvent.KEYCODE_TV || keyCode == KeyEvent.KEYCODE_TV_INPUT) return true;
@@ -98,6 +119,7 @@ public class InputKeyService extends AccessibilityService {
     /** Unbound by Android: the user turned the helper off, so Home doesn't put it back (ServiceRepair). */
     @Override
     public boolean onUnbind(Intent intent) {
+        handler.removeCallbacks(filterNow);
         RemoteKeys.release(this);
         if (repairRecord) ServiceRepair.disconnected(this, getClass());
         return super.onUnbind(intent);

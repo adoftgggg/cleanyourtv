@@ -474,8 +474,6 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         public void onReceive(Context context, Intent intent) {
             updateClockVisibility();
             clockRefresh.start();   // the wall clock was set: line the redraw up with the new minute
-            clockArrived();
-            if (resumed) updateSeason();
             if (homeWeather != null) homeWeather.retryNow();
             if (autoUpdate != null) autoUpdate.retryNow();
         }
@@ -515,7 +513,6 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         setContentView(R.layout.activity_main);
         revealAfterAppearanceChange();
         LightField.prepare(getResources().getBoolean(R.bool.rtl_menu_bar));
-        coverUntilClock();
         density = getResources().getDisplayMetrics().density;
         // config.xml, overlaid by config.json from a pushed theme (see Config and tools/theme.sh).
         Config cfg = Config.load(this);
@@ -1382,79 +1379,22 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
 
     // ---- a start without the time -----------------------------------------------------------------------------------
 
-    /** Dark, as the TV's own start screens are, so Home follows them without a flash in either appearance. */
-    private static final int COVER_COLOR = 0xFF0B0E14;
-    /** Without a network the time never comes: Home then shows as it was last time. */
-    private static final long COVER_MAX_MS = 9_000;
-    private FrameLayout clockCover;
-    private long coverSince;
-    /**
-     * Watches the clock itself while the cover is up: at start-up Android's broadcast queue is so full that "the time was
-     * set" reached Home almost four seconds after it was.
-     */
-    private final Runnable coverWatch = new Runnable() {
-        @Override
-        public void run() {
-            if (clockCover == null) return;
-            if (Appearance.clockTrusted(MainActivity.this)
-                    || SystemClock.elapsedRealtime() - coverSince >= COVER_MAX_MS) endCover();
-            else handler.postDelayed(this, 100);
-        }
-    };
+    /** When a key last came: a Home someone is using is not rebuilt under their fingers. */
+    private long keyAt;
+    private static final long KEY_REST_MS = 3_000;
+    private final Runnable followClock = this::clockArrived;
 
     /**
-     * A box unplugged at the wall starts at an old date until the network gives the time, a few seconds after Home. In
-     * Auto that date chose the wrong appearance for a whole minute. So Home waits for the time under a plain cover with
-     * the family's names, and appears once, already in the right one.
+     * The time was set (or the time zone changed). A box unplugged at the wall starts at an old date until the network gives
+     * the time, a few seconds after Home; until then Home stands as it did last time and answers the remote at once. If the sun
+     * has crossed the horizon since, Home follows as soon as nobody is pressing a key.
      */
-    private static boolean coverDone;
-
-    private void coverUntilClock() {
-        if (coverDone) return;   // once per start: a Home rebuilt meanwhile is not hidden again
-        if (!Appearance.AUTO.equals(Appearance.mode(this)) || Appearance.clockTrusted(this)) return;
-        clockCover = new FrameLayout(this);
-        clockCover.setBackgroundColor(COVER_COLOR);
-        TextView names = new TextView(this);
-        names.setText(GreetingNames.shown(Celebrations.names(this, Config.load(this).greetingName),
-                getResources().getConfiguration().getLocales().get(0).getLanguage()));
-        names.setTextColor(0xE6FFFFFF);
-        names.setTextSize(34);
-        names.setLetterSpacing(0.02f);
-        names.setTypeface(UiFont.get(this, R.string.font_light));
-        names.setAlpha(0f);
-        clockCover.addView(names, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
-        ((ViewGroup) getWindow().getDecorView()).addView(clockCover, new ViewGroup.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        names.animate().alpha(1f).setStartDelay(150).setDuration(600).start();
-        coverSince = SystemClock.elapsedRealtime();
-        handler.postDelayed(coverWatch, 100);
-    }
-
-    /** The time was set (or the time zone changed): under the cover, Home appears; else it follows the sun at once. */
     private void clockArrived() {
-        if (clockCover != null) {
-            if (Appearance.clockTrusted(this)) endCover();
-        } else if (started && Appearance.homeLight(this) != lightAppearance) {
-            veilThenRecreate();
-        }
-    }
-
-    private void endCover() {
-        handler.removeCallbacks(coverWatch);
-        final FrameLayout cover = clockCover;
-        if (cover == null || isFinishing() || isDestroyed()) return;
-        clockCover = null;
-        coverDone = true;
-        if (Appearance.homeLight(this) != lightAppearance) {
-            // The other appearance: rebuilt under the cover's own colour, so only the right one is ever seen.
-            pendingVeilColor = COVER_COLOR;
-            recreate();
-            return;
-        }
-        Appearance.clockSeen(this, Appearance.light(this));
-        cover.animate().alpha(0f).setDuration(VEIL_MS)
-                .withEndAction(() -> ((ViewGroup) getWindow().getDecorView()).removeView(cover)).start();
+        handler.removeCallbacks(followClock);
+        if (!started || !Appearance.clockTrusted(this) || Appearance.homeLight(this) == lightAppearance) return;
+        long rest = keyAt == 0 ? KEY_REST_MS : SystemClock.uptimeMillis() - keyAt;
+        if (rest < KEY_REST_MS) handler.postDelayed(followClock, KEY_REST_MS - rest);
+        else veilThenRecreate();
     }
 
     /** home_background in the appearance this Home is not in: what the rebuilt Home will stand on. */
@@ -1693,6 +1633,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         RemoteKeys.release(this);
         cancelHoldOk();
         root.removeCallbacks(showIdleClock);
+        handler.removeCallbacks(followClock);
+        handler.removeCallbacks(wakeSeason);
         handler.removeCallbacks(focusGuard);
         endReorder();   // Home or another app while reordering keeps the order so far
         wallpaperPlayer.stop();
@@ -1808,7 +1750,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         if (homeWeather != null) homeWeather.shutdown();
         if (autoUpdate != null) autoUpdate.shutdown();
         tileLight.shutdown();
-        handler.removeCallbacks(coverWatch);
+        handler.removeCallbacks(followClock);
         handler.removeCallbacks(tilesAhead);
         unregisterReceiver(packageReceiver);
         if (openOnStartOnWake) unregisterReceiver(wakeReceiver);
@@ -1862,9 +1804,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
      */
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
-        // Under the start-up cover nobody sees what a key would do. Volume and the like still pass.
-        if (clockCover != null && (!event.isSystem() || event.getKeyCode() == KeyEvent.KEYCODE_MENU
-                || event.getKeyCode() == KeyEvent.KEYCODE_BACK)) return true;
+        keyAt = event.getEventTime();
         // A real key, not onUserInteraction: that also runs when the firmware starts Live TV over Home at power-on.
         if (event.getAction() == KeyEvent.ACTION_DOWN) HomeKeyService.keyOnHome();
         if (homeIgnoreChannelKeys && RemoteKeys.isChannelKey(event.getKeyCode())) return true;
@@ -2918,10 +2858,22 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     private SeasonPictures seasonShown;
     private SeasonView season;
 
+    /** The TV starts its own services during its first minute: every bit of it goes to them and to the remote, and the scene stands still. */
+    private static final long BOOT_CALM_MS = 60_000;
+    private final Runnable wakeSeason = this::wakeSeason;
+
+    private void wakeSeason() {
+        handler.removeCallbacks(wakeSeason);
+        if (season == null || !resumed || !animations || reducedMotion) return;
+        long calm = BOOT_CALM_MS - SystemClock.elapsedRealtime();
+        if (calm > 0) handler.postDelayed(wakeSeason, calm);
+        else season.wake();
+    }
+
     /** Today's scene, put up or changed when Home comes to the front, when the right date arrives, and at midnight. */
     private void updateSeason() {
-        if (seasonSetting.isEmpty() || !Appearance.clockTrusted(this)) return;
-        LocalDate today = LocalDate.now();
+        if (seasonSetting.isEmpty()) return;
+        LocalDate today = Appearance.today(this);   // before the time has come: the day Home was last seen
         String scene = Season.scene(seasonSetting, today, Celebrations.yearly(celebrations, today), Celebrations.monthly(celebrations, today));
         SeasonPictures picture = SeasonPictures.of(scene, lightAppearance, today.toEpochDay());
         if (picture == null) picture = SeasonPictures.of(Season.season(today), lightAppearance, today.toEpochDay());
@@ -2931,7 +2883,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                     getResources().getBoolean(R.bool.rtl_menu_bar));
             seasonShown = picture;
         }
-        if (season != null && resumed && animations && !reducedMotion) season.wake();
+        wakeSeason();
     }
 
     /** The light behind Home is alive while Home is on screen, and falls asleep when nobody has pressed anything for a while. */
@@ -2941,7 +2893,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             long now = android.os.SystemClock.uptimeMillis();
             if (now - touchedAt > DRIFT_SLEEP_MS) return;
             // While somebody moves about, every frame belongs to that; the light goes on once the remote rests.
-            if (now - touchedAt > 900 && ambient.getAlpha() > 0f && clockCover == null && ambient.getBackground() instanceof LightField) {
+            if (now - touchedAt > 900 && ambient.getAlpha() > 0f && ambient.getBackground() instanceof LightField) {
                 ((LightField) ambient.getBackground()).drift(Math.min(120, now - driftedAt) / DRIFT_ROUND_MS);
             }
             driftedAt = now;
@@ -2961,7 +2913,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         boolean asleep = now - touchedAt > DRIFT_SLEEP_MS;
         touchedAt = now;
         if (asleep) startDrift();
-        if (season != null && resumed && animations && !reducedMotion) season.wake();
+        wakeSeason();
     }
 
     private void hideHero() {
@@ -3547,6 +3499,10 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         handler.removeCallbacks(clockCheck);
         if (valid) {
             updateGreeting();
+            if (resumed) {
+                updateSeason();
+                clockArrived();
+            }
         } else {
             handler.postDelayed(clockCheck, 1_000L);
         }
